@@ -1,60 +1,184 @@
 const bagButton = document.querySelector('.bag-button');
 const bagCount = document.querySelector('#bag-count');
-const productButtons = document.querySelectorAll('.product-button');
 const registrationForm = document.getElementById('client-form');
 const formMessage = document.getElementById('form-message');
 const scrollButtons = document.querySelectorAll('[data-scroll]');
 const clearBagButton = document.getElementById('clear-bag-button');
+const loginForm = document.getElementById('form-login');
+const searchInput = document.getElementById('search-input');
+const searchForm = document.getElementById('search-form');
+const catalogProducts = window.PERFUME_CATALOG;
 
+if (!Array.isArray(catalogProducts)) {
+    throw new Error('No se pudo cargar el catálogo de perfumes.');
+}
 
 const STORAGE_KEYS = {
-    cart: 'perfumesCarvajalCart',
-    clients: 'perfumesCarvajalClients'
+    cart: 'perfumesCarvajalCart'
 };
 
-const cart = JSON.parse(localStorage.getItem(STORAGE_KEYS.cart) || '[]');
-const clients = JSON.parse(localStorage.getItem(STORAGE_KEYS.clients) || '[]');
 const supabaseConfig = window.SUPABASE_CONFIG || {};
 const supabaseClient = supabaseConfig.url && supabaseConfig.anonKey
     ? window.supabase.createClient(supabaseConfig.url, supabaseConfig.anonKey)
     : null;
 
+let cart = [];
+
+try {
+    const storedCart = JSON.parse(localStorage.getItem(STORAGE_KEYS.cart) || '[]');
+    cart = Array.isArray(storedCart) ? storedCart : [];
+} catch (error) {
+    console.error('No se pudo cargar la bolsa:', error);
+    cart = [];
+}
+
+const normalizeSearchText = (value) => value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+
+const categorySearchTerms = {
+    hombre: 'perfumes para hombre masculino',
+    mujer: 'perfumes para mujer femenino',
+    unisex: 'perfumes unisex'
+};
+
+const renderCatalog = (query = '') => {
+    const normalizedQuery = normalizeSearchText(query);
+    let matchedProducts = 0;
+
+    document.querySelectorAll('[data-catalog-category]').forEach((section) => {
+        const category = section.dataset.catalogCategory;
+        const categoryProducts = catalogProducts.filter((product) => product.category === category);
+        const products = normalizedQuery
+            ? categoryProducts.filter((product) => normalizeSearchText(
+                `${product.name} ${product.description} ${categorySearchTerms[category] || category}`
+            ).includes(normalizedQuery))
+            : categoryProducts;
+        const count = section.querySelector('[data-category-count]');
+        const grid = section.querySelector('[data-product-grid]');
+
+        matchedProducts += products.length;
+        count.textContent = normalizedQuery
+            ? `${products.length} de ${categoryProducts.length} perfumes`
+            : `${categoryProducts.length} perfumes`;
+        section.hidden = Boolean(normalizedQuery) && products.length === 0;
+        grid.replaceChildren();
+
+        products.forEach((product) => {
+            const card = document.createElement('article');
+            card.className = 'product-card';
+            card.dataset.name = product.name;
+
+            const hasPrice = Number.isFinite(product.price) && product.price >= 0;
+            if (hasPrice) {
+                card.dataset.price = String(product.price);
+            }
+
+            if (product.image) {
+                const image = document.createElement('img');
+                image.className = 'product-image';
+                image.src = product.image;
+                image.alt = product.name;
+                image.loading = 'lazy';
+                card.append(image);
+            } else {
+                const imagePlaceholder = document.createElement('div');
+                imagePlaceholder.className = 'product-placeholder';
+                imagePlaceholder.textContent = 'Imagen próximamente';
+                card.append(imagePlaceholder);
+            }
+
+            const title = document.createElement('h3');
+            title.textContent = product.name;
+            card.append(title);
+
+            const description = document.createElement('p');
+            description.className = 'product-description';
+            description.textContent = product.description;
+            card.append(description);
+
+            const meta = document.createElement('div');
+            meta.className = 'product-meta';
+
+            const price = document.createElement(hasPrice ? 'strong' : 'span');
+            price.className = hasPrice ? 'product-price' : 'product-price product-price--pending';
+            price.textContent = hasPrice
+                ? new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(product.price)
+                : 'Precio próximamente';
+            meta.append(price);
+
+            const addButton = document.createElement('button');
+            addButton.className = 'product-button';
+            addButton.type = 'button';
+            addButton.textContent = hasPrice ? 'Añadir' : 'Próximamente';
+            addButton.disabled = !hasPrice;
+            meta.append(addButton);
+
+            card.append(meta);
+            grid.append(card);
+        });
+    });
+
+    document.getElementById('catalog-no-results').hidden = matchedProducts > 0;
+};
+
+renderCatalog(searchInput.value);
+
+searchInput.addEventListener('input', () => {
+    renderCatalog(searchInput.value);
+});
+
+searchForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    renderCatalog(searchInput.value);
+
+    if (searchInput.value.trim()) {
+        document.getElementById('coleccion').scrollIntoView({ behavior: 'smooth' });
+    }
+});
+
+document.querySelector('.catalog-categories').addEventListener('click', () => {
+    if (searchInput.value) {
+        searchInput.value = '';
+        renderCatalog();
+    }
+});
+
 const updateBag = () => {
     bagCount.textContent = String(cart.length);
     bagButton.classList.toggle('is-selected', cart.length > 0);
+
     if (clearBagButton) {
-        clearBagButton.style.display = cart.length > 0 ? 'inline-block' : 'none';
+        clearBagButton.hidden = cart.length === 0;
     }
+
     localStorage.setItem(STORAGE_KEYS.cart, JSON.stringify(cart));
 };
 
-const saveClientLocally = (client) => {
-    clients.push(client);
-    localStorage.setItem(STORAGE_KEYS.clients, JSON.stringify(clients));
-};
+document.getElementById('coleccion').addEventListener('click', (event) => {
+    const button = event.target.closest('.product-button');
 
-const emailExistsInLocalStorage = (email) => clients.some((item) => item.email.toLowerCase() === email.toLowerCase());
+    if (!button || button.disabled) {
+        return;
+    }
 
-productButtons.forEach((button) => {
-    button.addEventListener('click', () => {
-        const card = button.closest('.product-card');
-        const product = {
-            name: card.dataset.name,
-            price: Number(card.dataset.price),
-            id: `${card.dataset.name}-${Date.now()}`
-        };
-
-        cart.push(product);
-        updateBag();
-
-        button.textContent = 'Añadido';
-        button.disabled = true;
-
-        setTimeout(() => {
-            button.textContent = 'Añadir';
-            button.disabled = false;
-        }, 700);
+    const card = button.closest('.product-card');
+    cart.push({
+        name: card.dataset.name,
+        price: Number(card.dataset.price),
+        id: `${card.dataset.name}-${Date.now()}`
     });
+
+    updateBag();
+    button.textContent = 'Añadido';
+    button.disabled = true;
+
+    setTimeout(() => {
+        button.textContent = 'Añadir';
+        button.disabled = false;
+    }, 700);
 });
 
 bagButton.addEventListener('click', () => {
@@ -65,8 +189,7 @@ bagButton.addEventListener('click', () => {
 
 scrollButtons.forEach((button) => {
     button.addEventListener('click', () => {
-        const targetId = button.dataset.scroll;
-        const target = document.querySelector(targetId);
+        const target = document.querySelector(button.dataset.scroll);
 
         if (target) {
             target.scrollIntoView({ behavior: 'smooth' });
@@ -74,255 +197,245 @@ scrollButtons.forEach((button) => {
     });
 });
 
+if (clearBagButton) {
+    clearBagButton.addEventListener('click', () => {
+        cart = [];
+        updateBag();
+    });
+}
+
+function mostrarModalLogin() {
+    const modal = document.getElementById('modal-login');
+
+    if (modal) {
+        modal.style.display = 'flex';
+        document.getElementById('login-email')?.focus();
+    }
+}
+
+function cerrarModalLogin() {
+    const modal = document.getElementById('modal-login');
+
+    if (modal) {
+        modal.style.display = 'none';
+    }
+}
+
+async function actualizarSesion(user) {
+    const usuarioDesconectado = document.getElementById('usuario-desconectado');
+    const usuarioConectado = document.getElementById('usuario-connected');
+    const textoNombre = document.getElementById('nombre-usuario-pantalla');
+
+    if (!usuarioDesconectado || !usuarioConectado || !textoNombre) {
+        return;
+    }
+
+    if (user) {
+        const nombre = user.user_metadata?.name || user.email;
+        usuarioDesconectado.style.display = 'none';
+        usuarioConectado.style.display = 'inline-block';
+        textoNombre.textContent = `¡Bienvenido, ${nombre}!`;
+    } else {
+        usuarioDesconectado.style.display = 'inline-block';
+        usuarioConectado.style.display = 'none';
+        textoNombre.textContent = '';
+    }
+}
+
+async function comprobarSesion() {
+    if (!supabaseClient) {
+        await actualizarSesion(null);
+        return;
+    }
+
+    const { data, error } = await supabaseClient.auth.getSession();
+
+    if (error) {
+        console.error('Error al comprobar la sesión:', error);
+        await actualizarSesion(null);
+        return;
+    }
+
+    await actualizarSesion(data.session?.user || null);
+}
+
+if (supabaseClient) {
+    supabaseClient.auth.onAuthStateChange((_event, session) => {
+        actualizarSesion(session?.user || null);
+    });
+}
+
+async function cerrarSesion() {
+    if (!supabaseClient) {
+        await actualizarSesion(null);
+        return;
+    }
+
+    const { error } = await supabaseClient.auth.signOut();
+
+    if (error) {
+        console.error('Error al cerrar sesión:', error);
+        formMessage.textContent = 'No se pudo cerrar la sesión. Inténtalo de nuevo.';
+        return;
+    }
+
+    cerrarModalLogin();
+    await actualizarSesion(null);
+}
+
 registrationForm.addEventListener('submit', async (event) => {
     event.preventDefault();
 
-    const formData = new FormData(registrationForm);
-    const password = formData.get('password').toString().trim();
-    const client = {
-        id: Date.now(),
-        name: formData.get('name').toString().trim(),
-        email: formData.get('email').toString().trim(),
-        phone: formData.get('phone').toString().trim(),
-        createdAt: new Date().toISOString()
-    };
+    if (!supabaseClient) {
+        formMessage.textContent = 'El registro no está disponible en este momento.';
+        return;
+    }
 
-    if (!client.name || !client.email || !client.phone || !password) {
+    const formData = new FormData(registrationForm);
+    const name = formData.get('name').toString().trim();
+    const email = formData.get('email').toString().trim().toLowerCase();
+    const phone = formData.get('phone').toString().trim();
+    const password = formData.get('password').toString();
+
+    if (!name || !email || !phone || !password) {
         formMessage.textContent = 'Completa todos los campos para continuar.';
         return;
     }
 
-    if (emailExistsInLocalStorage(client.email)) {
-        formMessage.textContent = 'Este email ya está registrado.';
+    if (password.length < 6) {
+        formMessage.textContent = 'La contraseña debe tener al menos 6 caracteres.';
         return;
     }
 
-    if (supabaseClient) {
-        try {
-            const { data: authData, error: authError } = await supabaseClient.auth.signUp({
-                email: client.email.toLowerCase(),
-                password,
-                options: {
-                    data: {
-                        name: client.name,
-                        phone: client.phone
-                    }
+    const submitButton = registrationForm.querySelector('button[type="submit"]');
+    submitButton.disabled = true;
+
+    try {
+        const { data, error } = await supabaseClient.auth.signUp({
+            email,
+            password,
+            options: {
+                data: {
+                    name,
+                    phone
                 }
-            });
+            }
+        });
 
-            if (authError) {
-                console.error('Error al crear la cuenta:', authError);
-                const errorMessage = authError.message.toLowerCase();
-                formMessage.textContent = errorMessage.includes('already registered')
-                    ? 'Este email ya está registrado.'
-                    : errorMessage.includes('password')
-                        ? 'La contraseña debe tener al menos 6 caracteres.'
-                        : errorMessage.includes('invalid') && errorMessage.includes('email')
-                            ? 'Escribe un email válido.'
-                            : 'No se pudo crear la cuenta: ' + authError.message;
-                return;
+        if (error) {
+            const message = error.message.toLowerCase();
+
+            if (message.includes('already registered')) {
+                formMessage.textContent = 'Este email ya está registrado.';
+            } else if (message.includes('password')) {
+                formMessage.textContent = 'La contraseña no cumple los requisitos.';
+            } else if (message.includes('email')) {
+                formMessage.textContent = 'Escribe un email válido.';
+            } else {
+                formMessage.textContent = 'No se pudo crear la cuenta.';
             }
 
-            if (!authData.user) {
-                formMessage.textContent = 'Cuenta creada. Revisa tu email para confirmarla.';
-                registrationForm.reset();
-                return;
-            }
+            console.error('Error al crear la cuenta:', error);
+            return;
+        }
 
-            const { error: profileError } = await supabaseClient.from('clients').insert([{
-    name: client.name,
-    email: client.email.toLowerCase(),
-    phone: client.phone
-}]);
-
-
-            if (profileError) {
-                console.error('Error al guardar los datos del cliente:', profileError);
-                formMessage.textContent = 'La cuenta se creó, pero faltan los datos del cliente: ' + profileError.message;
-                return;
-            }
-
-            saveClientLocally(client);
-            formMessage.textContent = 'Cliente registrado correctamente. Revisa tu email si pide confirmación.';
+        if (!data.user) {
+            formMessage.textContent = 'Cuenta creada. Revisa tu email para confirmarla.';
             registrationForm.reset();
-        } catch (error) {
-            console.error('Error de conexión con Supabase:', error);
-            formMessage.textContent = 'No se pudo conectar con la base de datos. Comprueba tu conexión e inténtalo de nuevo.';
+            return;
         }
-        return;
-    }
 
-    saveClientLocally(client);
-    formMessage.textContent = 'Cliente registrado correctamente.';
-    registrationForm.reset();
-});
+        if (!data.session) {
+            formMessage.textContent = 'Cuenta creada. Revisa tu email para confirmarla antes de iniciar sesión.';
+            registrationForm.reset();
+            return;
+        }
 
-updateBag();
-// Evento para el botón de vaciar la bolsa al final del archivo
-if (clearBagButton) {
-    clearBagButton.addEventListener('click', () => {
-        cart.length = 0; // Vacía la lista
-        updateBag();     // Actualiza todo (y esconde el botón automáticamente)
-    });
-}
+        const { error: profileError } = await supabaseClient
+            .from('clients')
+            .insert([{ name, email, phone }]);
 
-// --- CONFIGURACIÓN DE LOGIN Y SESIONES EN DUBAI ESSENCES ---
+        if (profileError) {
+            console.error('Error al guardar el perfil:', profileError);
+            formMessage.textContent = 'La cuenta se creó, pero no se pudieron guardar los datos adicionales.';
+            return;
+        }
 
-// Ejecutar inmediatamente cuando la página cargue para verificar si hay sesión activa
-document.addEventListener("DOMContentLoaded", () => {
-    verificarSesionActiva();
-
-    // Vincular tu formulario de registro actual (#client-form)
-    const formRegistro = document.getElementById("client-form");
-    if (formRegistro) {
-        formRegistro.addEventListener("submit", procesarRegistro);
+        formMessage.textContent = 'Cliente registrado correctamente.';
+        registrationForm.reset();
+    } catch (error) {
+        console.error('Error de conexión con Supabase:', error);
+        formMessage.textContent = 'No se pudo conectar con el servidor. Inténtalo de nuevo.';
+    } finally {
+        submitButton.disabled = false;
     }
 });
 
-// 1. Modificar la función de Registro para que inicie sesión automáticamente
-function procesarRegistro(event) {
-    event.preventDefault(); // Detener el envío clásico de la página
-
-    // Capturar datos usando los nombres de tus inputs actuales
-    const form = event.target;
-    const nombre = form.querySelector('[name="name"]').value;
-    const email = form.querySelector('[name="email"]').value;
-    const telefono = form.querySelector('[name="phone"]').value;
-    const password = form.querySelector('[name="password"]').value;
-    const formMessage = document.getElementById("form-message");
-
-    // Guardar los datos en el navegador simulando una base de datos local
-    const datosUsuario = { nombre, email, telefono, password };
-    localStorage.setItem(email, JSON.stringify(datosUsuario));
-    
-    // Iniciar la sesión marcando a este usuario como "logueado"
-    localStorage.setItem("usuarioLogueado", JSON.stringify(datosUsuario));
-
-    // Mostrar mensaje de éxito en tu etiqueta actual de mensajes
-    if (formMessage) {
-        formMessage.textContent = "¡Usuario registrado e inicio de sesión exitoso!";
-        formMessage.style.color = "green";
-    }
-
-    form.reset(); // Limpiar el formulario
-    verificarSesionActiva(); // Actualizar la pantalla de inmediato
-}
-
-// 2. Proceso de Login para clientes que regresan
-function procesarLogin(event) {
-    event.preventDefault();
-
-    const email = document.getElementById("login-email").value;
-    // Busquemos el input de contraseña que agregaste en el modal
-    const password = document.querySelector('#form-login input[type="password"]').value;
-
-    // Buscar si el correo existe en nuestro almacenamiento local
-    const usuarioRegistrado = localStorage.getItem(email);
-
-    if (usuarioRegistrado) {
-        const datos = JSON.parse(usuarioRegistrado);
-
-        // Validar si la contraseña introducida coincide con la guardada
-        if (datos.password === password) {
-            localStorage.setItem("usuarioLogueado", JSON.stringify(datos));
-            alert(`¡Bienvenido de nuevo, ${datos.nombre}!`);
-            cerrarModalLogin();
-            verificarSesionActiva(); // Cambia la barra de navegación
-        } else {
-            alert("Contraseña incorrecta. Por favor, vuelve a intentarlo.");
-        }
-    } else {
-        alert("Este correo electrónico no está registrado.");
-    }
-}
-
-// 3. Función inteligente que cambia la interfaz (Muestra el nombre o los botones)
-function verificarSesionActiva() {
-    const usuarioLogueado = localStorage.getItem("usuarioLogueado");
-    const divDesconectado = document.getElementById("usuario-desconectado");
-    const divConectado = document.getElementById("usuario-conectado");
-    const textoNombre = document.getElementById("nombre-usuario-pantalla");
-
-    if (usuarioLogueado) {
-        const datos = JSON.parse(usuarioLogueado);
-        if (divDesconectado && divConectado && textoNombre) {
-            divDesconectado.style.display = "none";
-            divConectado.style.display = "inline-block";
-            textoNombre.innerText = `¡Bienvenido, ${datos.nombre}! ✨ `;
-        }
-    } else {
-        if (divDesconectado && divConectado) {
-            divDesconectado.style.display = "inline-block";
-            divConectado.style.display = "none";
-        }
-    }
-}
-
-// 4. Cerrar Sesión de usuario
-function cerrarSesion() {
-    localStorage.removeItem("usuarioLogueado"); // Borrar la sesión activa
-    alert("Has cerrado sesión.");
-    verificarSesionActiva(); // Restablecer botones normales en pantalla
-}
-
-// 5. Controladores para abrir y cerrar el Modal flotante de Login
-function mostrarModalLogin() {
-    const modal = document.getElementById("modal-login");
-    if (modal) modal.style.display = "flex";
-}
-
-function cerrarModalLogin() {
-    const modal = document.getElementById("modal-login");
-    if (modal) modal.style.display = "none";
-}
-// --- LÓGICA INTELIGENTE DE APERTURA Y CIERRE (TOGGLE) ---
-document.addEventListener("DOMContentLoaded", () => {
-    const btnHamburguesa = document.getElementById("btn-hamburguesa");
-    const btnMenuInferior = document.getElementById("bottom-btn-hamburguesa");
-    const menuPrincipal = document.getElementById("menu-principal");
-
-     // Función genérica para abrir y cerrar alternando
-    const toggleMenu = (event) => {
+if (loginForm) {
+    loginForm.addEventListener('submit', async (event) => {
         event.preventDefault();
-        event.stopPropagation();
-        if (menuPrincipal) {
-            menuPrincipal.classList.toggle("activo");
+
+        if (!supabaseClient) {
+            alert('El inicio de sesión no está disponible en este momento.');
+            return;
         }
-    };
 
-    // Escuchar el clic en las 3 líneas de arriba
-    if (btnHamburguesa) {
-        btnHamburguesa.addEventListener("click", toggleMenu);
-    }
+        const email = document.getElementById('login-email').value.trim().toLowerCase();
+        const password = document.getElementById('login-password').value;
 
-    // Escuchar el clic en el botón de Menú de abajo (móvil)
-    if (btnMenuInferior) {
-        btnMenuInferior.addEventListener("click", toggleMenu);
-    }
-// Cerrar el menú si hacen clic en cualquier otra parte de la pantalla
+        const { data, error } = await supabaseClient.auth.signInWithPassword({
+            email,
+            password
+        });
 
-   document.addEventListener("click", (event) => {
-        if (menuPrincipal && menuPrincipal.classList.contains("activo")) {
-            if (!menuPrincipal.contains(event.target) && event.target !== btnHamburguesa && event.target !== btnMenuInferior) {
-                menuPrincipal.classList.remove("activo");
+        if (error) {
+            console.error('Error al iniciar sesión:', error);
+
+            if (error.message.toLowerCase().includes('invalid login')) {
+                alert('Email o contraseña incorrectos.');
+            } else if (error.message.toLowerCase().includes('confirm')) {
+                alert('Confirma tu email antes de iniciar sesión.');
+            } else {
+                alert('No se pudo iniciar sesión.');
             }
+
+            return;
         }
+
+        await actualizarSesion(data.user);
+        cerrarModalLogin();
     });
+}
+
+const menuButton = document.getElementById('btn-hamburguesa');
+const bottomMenuButton = document.getElementById('bottom-btn-hamburguesa');
+const menu = document.getElementById('menu-principal');
+
+const toggleMenu = (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    menu?.classList.toggle('activo');
+};
+
+menuButton?.addEventListener('click', toggleMenu);
+bottomMenuButton?.addEventListener('click', toggleMenu);
+
+document.addEventListener('click', (event) => {
+    if (
+        menu?.classList.contains('activo') &&
+        !menu.contains(event.target) &&
+        event.target !== menuButton &&
+        event.target !== bottomMenuButton
+    ) {
+        menu.classList.remove('activo');
+    }
 });
 
-    // EXTRA: Si hacen clic en cualquier parte fuera del menú, este se cerrará solo
-    document.addEventListener("click", (event) => {
-        if (menuPrincipal && menuPrincipal.classList.contains("activo")) {
-            if (!menuPrincipal.contains(event.target) && event.target !== btnHamburguesa) {
-                menuPrincipal.classList.remove("activo");
-            }
-        }
-    });
-
-// Función para cerrar automáticamente tras pulsar una sección
 function cerrarMenu() {
-    const menuPrincipal = document.getElementById("menu-principal");
-    if (menuPrincipal) {
-        menuPrincipal.classList.remove("activo");
-    }
+    document.getElementById('menu-principal')?.classList.remove('activo');
 }
+
+document.addEventListener('DOMContentLoaded', () => {
+    comprobarSesion();
+    updateBag();
+});

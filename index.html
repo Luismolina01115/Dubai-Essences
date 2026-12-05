@@ -13,8 +13,7 @@
         <div class="header-top-row">
             <!-- Izquierda: Logotipo Rediseñado de Autor -->
             <a class="brand-logo" href="#inicio">
-                <span class="logo-icon">✦</span>
-                <span class="logo-text">Dubai Essences</span>
+            <img src="logo4.png" alt="Dubai Essences Logo" style="height: 120px; width: auto; display: block;">
             </a>
             
             <!-- Derecha: Acciones y Bolsa -->
@@ -33,7 +32,7 @@
                 <button class="bag-button" type="button" aria-label="Abrir bolsa de compra">
                     Bolsa <span id="bag-count">0</span>
                 </button>
-                <button id="clear-bag-button" class="clear-bag-button" type="button" aria-label="Vaciar bolsa de compra" style="display: none;">Vaciar bolsa</button>
+                <button id="clear-bag-button" class="clear-bag-button" type="button" aria-label="Vaciar bolsa de compra" hidden>Vaciar bolsa</button>
                 
                 <button id="btn-hamburguesa" class="hamburguesa-button" aria-label="Abrir menú">
                     <span></span>
@@ -45,10 +44,11 @@
 
         <!-- FILA 2: El Buscador Elegante (Justo debajo) -->
         <div class="header-search-row">
-            <form class="search-form" onsubmit="event.preventDefault();">
+            <form class="search-form" id="search-form">
                 <div class="search-input-wrapper">
                     <span class="search-icon">🔍</span>
-                    <input type="search" id="search-input" placeholder="Buscar fragancias, notas olfativas, marcas..." aria-label="Buscar productos">
+                    <input type="search" id="search-input" placeholder="Buscar perfumes, marcas o notas..." aria-label="Buscar perfumes">
+                    <button class="search-submit" type="submit">Buscar</button>
                 </div>
             </form>
         </div>
@@ -73,13 +73,17 @@
             <span class="nav-icon">✨</span>
             <span class="nav-label">Colección</span>
         </a>
+        <a href="#registro" class="bottom-nav-item">
+            <span class="nav-icon">📝</span>
+            <span class="nav-label">Registro</span>
+        </a>
         <a href="#" class="bottom-nav-item" id="bottom-btn-hamburguesa">
             <span class="nav-icon">☰</span>
             <span class="nav-label">Menú</span>
         </a>
-        <a href="#" onclick="mostrarModalLogin()" class="bottom-nav-item">
+        <a href="#" onclick="mostrarModalLogin()" class="bottom-nav-item" aria-label="Iniciar sesión">
             <span class="nav-icon">👤</span>
-            <span class="nav-label">Cuenta</span>
+            <span class="nav-label">Entrar</span>
         </a>
     </nav>
 
@@ -122,42 +126,38 @@
                     <p class="eyebrow">Boutique</p>
                     <h2 id="collection-title">La colección</h2>
                 </div>
-                <p>Una selección cuidada de aromas para mujeres y hombres que buscan presencia, personalidad y recuerdo.</p>
+                <p>Encuentra tu próxima fragancia en nuestras selecciones para hombre, mujer y unisex.</p>
             </div>
-            <div class="product-grid">
-                <article class="product-card product-card--rose" data-name="Velvet Bloom" data-price="89">
-                    <div class="product-placeholder">01</div>
-                    <p class="product-status">Edición limitada</p>
-                    <h3>Velvet Bloom</h3>
-                    <span>Notas florales y ámbar</span>
-                    <div class="product-meta">
-                        <strong>89€</strong>
-                        <button class="product-button" type="button">Añadir</button>
-                    </div>
-                </article>
+            <nav class="catalog-categories" aria-label="Categorías de perfumes">
+                <a href="#coleccion-hombre">Hombre</a>
+                <a href="#coleccion-mujer">Mujer</a>
+                <a href="#coleccion-unisex">Unisex</a>
+            </nav>
+            <p class="catalog-no-results" id="catalog-no-results" aria-live="polite" hidden>No encontramos perfumes con esa búsqueda. Prueba con otro nombre, marca o nota.</p>
 
-                <article class="product-card product-card--sand" data-name="Sirocco Gold" data-price="94">
-                    <div class="product-placeholder">02</div>
-                    <p class="product-status">Edición limitada</p>
-                    <h3>Sirocco Gold</h3>
-                    <span>Notas cálidas y cítricas</span>
-                    <div class="product-meta">
-                        <strong>94€</strong>
-                        <button class="product-button" type="button">Añadir</button>
-                    </div>
-                </article>
+            <section class="catalog-category" id="coleccion-hombre" data-catalog-category="hombre" aria-labelledby="hombre-title">
+                <div class="catalog-category-heading">
+                    <h3 id="hombre-title">Perfumes para hombre</h3>
+                    <span class="catalog-count" data-category-count="hombre">10 perfumes</span>
+                </div>
+                <div class="product-grid" data-product-grid></div>
+            </section>
 
-                <article class="product-card product-card--olive" data-name="Olive Silence" data-price="99">
-                    <div class="product-placeholder">03</div>
-                    <p class="product-status">Edición limitada</p>
-                    <h3>Olive Silence</h3>
-                    <span>Notas verdes y amaderadas</span>
-                    <div class="product-meta">
-                        <strong>99€</strong>
-                        <button class="product-button" type="button">Añadir</button>
-                    </div>
-                </article>
-            </div>
+            <section class="catalog-category" id="coleccion-mujer" data-catalog-category="mujer" aria-labelledby="mujer-title">
+                <div class="catalog-category-heading">
+                    <h3 id="mujer-title">Perfumes para mujer</h3>
+                    <span class="catalog-count" data-category-count="mujer">16 perfumes</span>
+                </div>
+                <div class="product-grid" data-product-grid></div>
+            </section>
+
+            <section class="catalog-category" id="coleccion-unisex" data-catalog-category="unisex" aria-labelledby="unisex-title">
+                <div class="catalog-category-heading">
+                    <h3 id="unisex-title">Perfumes unisex</h3>
+                    <span class="catalog-count" data-category-count="unisex">35 perfumes</span>
+                </div>
+                <div class="product-grid" data-product-grid></div>
+            </section>
         </section>
 
         <section class="manifesto" id="nosotros">
@@ -207,7 +207,21 @@
         </div>
     </footer>
 
+    <!-- Modal / Ventana Emergente de Iniciar Sesión -->
+    <div id="modal-login" class="modal" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="login-title">
+        <div class="modal-contenido">
+            <button class="cerrar" type="button" onclick="cerrarModalLogin()" aria-label="Cerrar inicio de sesión">&times;</button>
+            <h3 id="login-title">Iniciar Sesión</h3>
+            <form id="form-login">
+                <input type="email" id="login-email" placeholder="Correo Electrónico" autocomplete="email" required>
+                <input type="password" id="login-password" placeholder="Contraseña" autocomplete="current-password" required>
+                <button type="submit">Entrar</button>
+            </form>
+        </div>
+    </div>
+
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="catalog-data.js"></script>
     <script>
         window.SUPABASE_CONFIG = {
             url: 'https://fnpjuqazkahmqlmsjlox.supabase.co',
@@ -215,18 +229,5 @@
         };
     </script>
     <script src="script.js"></script>
-</body>
-  <!-- Modal / Ventana Emergente de Iniciar Sesión -->
-  <div id="modal-login" class="modal" style="display: none;">
-    <div class="modal-contenido">
-      <span class="cerrar" onclick="cerrarModalLogin()">&times;</span>
-      <h3>Iniciar Sesión</h3>
-      <form id="form-login" onsubmit="procesarLogin(event)">
-        <input type="email" id="login-email" placeholder="Correo Electrónico" required>
-        <input type="password" id="login-password" placeholder="Contraseña" required>
-        <button type="submit">Entrar</button>
-      </form>
-    </div>
-  </div>
 </body>
 </html>
