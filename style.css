@@ -1847,3 +1847,428 @@ html, body {
   font: 0.9rem/1.5 var(--sans);
 }
 
+/* Identidad visual inspirada en perfumerías árabes, manteniendo el contenido propio. */
+:root {
+  --ink: #f3eee4;
+  --muted: #b7ad9c;
+  --paper: #0c0b09;
+  --accent: #d3b36a;
+  --accent-dark: #a9873e;
+  --line: #393329;
+  --highlight: #191610;
+}
+
+body {
+  background: var(--paper);
+  color: var(--ink);
+}
+
+#inicio {
+  scroll-margin-top: 175px;
+}
+
+.site-header {
+  background: rgba(12, 11, 9, 0.97) !important;
+  border-bottom: 1px solid rgba(211, 179, 106, 0.2);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.34);
+}
+
+.brand-logo {
+  filter: drop-shadow(0 0 12px rgba(211, 179, 106, 0.12));
+}
+
+#contenedor-usuario,
+#nombre-usuario-pantalla {
+  color: var(--ink);
+}
+
+#btn-abrir-login,
+#btn-cerrar-sesion,
+#btn-barra-registro,
+.clear-bag-button {
+  border-color: var(--accent) !important;
+  color: var(--accent) !important;
+  background: transparent !important;
+}
+
+#btn-abrir-login:hover,
+#btn-cerrar-sesion:hover,
+#btn-barra-registro:hover,
+.clear-bag-button:hover {
+  color: var(--paper) !important;
+  background: var(--accent) !important;
+}
+
+.bag-button {
+  border: 1px solid var(--accent);
+  color: var(--paper);
+  background: var(--accent);
+}
+
+.bag-button span {
+  color: var(--paper);
+}
+
+.bag-button:hover,
+.bag-button.is-selected {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: transparent;
+}
+
+.bag-button.is-selected span {
+  color: var(--accent);
+}
+
+#search-input {
+  border-color: #514936 !important;
+  color: var(--ink) !important;
+  background: #171510 !important;
+}
+
+#search-input::placeholder {
+  color: #a79e8e;
+}
+
+#search-input:focus {
+  border-color: var(--accent) !important;
+  box-shadow: 0 0 0 3px rgba(211, 179, 106, 0.12) !important;
+}
+
+.search-icon {
+  filter: grayscale(1);
+}
+
+.search-submit,
+.product-button,
+.client-form button,
+#form-login button,
+button:not(.hamburguesa-button):not(.cerrar) {
+  color: #17130b;
+  background: var(--accent);
+}
+
+.search-submit:hover,
+.product-button:hover,
+.client-form button:hover,
+#form-login button:hover,
+button:not(.hamburguesa-button):not(.cerrar):hover {
+  color: #17130b;
+  background: #e4c981;
+}
+
+.nav-principal {
+  border-color: #514936 !important;
+  color: var(--ink) !important;
+  background: #14120e !important;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55) !important;
+}
+
+.nav-principal a,
+.site-header nav a {
+  color: var(--ink) !important;
+}
+
+.nav-principal a:hover,
+.site-header nav a:hover {
+  color: var(--accent) !important;
+}
+
+.hero {
+  position: relative;
+  overflow: hidden;
+  background:
+      radial-gradient(ellipse at 78% 50%, rgba(156, 117, 47, 0.2), transparent 34%),
+      linear-gradient(115deg, #12100c, #0c0b09 68%);
+}
+
+.hero::after {
+  position: absolute;
+  right: 5%;
+  bottom: 12%;
+  width: min(32vw, 390px);
+  aspect-ratio: 1;
+  border: 1px solid rgba(211, 179, 106, 0.18);
+  border-radius: 50%;
+  content: "";
+  pointer-events: none;
+}
+
+.hero-copy,
+.hero-art {
+  position: relative;
+  z-index: 1;
+}
+
+.eyebrow {
+  color: var(--accent);
+}
+
+h1 em {
+  color: var(--accent);
+}
+
+.intro,
+.section-heading > p,
+.registration-copy p:last-child {
+  color: var(--muted);
+}
+
+.primary-button,
+.secondary-button {
+  border: 1px solid var(--accent);
+}
+
+.primary-button,
+.primary-button:hover {
+  color: #17130b;
+  background: var(--accent);
+}
+
+.secondary-button,
+.secondary-button:hover {
+  color: var(--accent);
+  background: transparent;
+}
+
+.bottle-cap {
+  border-color: #b39351;
+  background: linear-gradient(90deg, #71572e, #d2ae60, #71572e);
+}
+
+.bottle {
+  border-color: #b39351;
+  background: linear-gradient(130deg, rgba(215, 187, 120, 0.75), rgba(91, 62, 27, 0.82));
+  box-shadow: 1.5rem 1.5rem 0 rgba(211, 179, 106, 0.1), 0 0 50px rgba(211, 179, 106, 0.13);
+}
+
+.bottle span,
+.hero-art p {
+  border-color: #e2c77f;
+  color: #f0d998;
+}
+
+.feature-bar,
+.manifesto {
+  border-top: 1px solid rgba(211, 179, 106, 0.25);
+  border-bottom: 1px solid rgba(211, 179, 106, 0.25);
+  color: var(--ink);
+  background: #12100c;
+}
+
+.feature-bar div {
+  border-color: rgba(211, 179, 106, 0.2);
+}
+
+.feature-number {
+  color: var(--accent);
+}
+
+.feature-bar p,
+.manifesto > p:last-child {
+  color: var(--muted);
+}
+
+.collection {
+  background: var(--paper);
+}
+
+.catalog-categories a,
+.catalog-count {
+  border-color: #514936;
+  color: var(--ink);
+  background: #14120e;
+}
+
+.catalog-categories a:hover,
+.catalog-categories a:focus-visible {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: #1d1911;
+}
+
+.catalog-category {
+  border-color: var(--line);
+}
+
+.catalog-count {
+  color: var(--accent);
+}
+
+.product-card {
+  overflow: hidden;
+  border: 1px solid #342e22;
+  border-radius: 10px;
+  background: #14120e;
+  transition: border-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.product-card:hover {
+  transform: translateY(-4px);
+  border-color: rgba(211, 179, 106, 0.65);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.28);
+}
+
+.product-image,
+.product-placeholder {
+  background: #201b12;
+}
+
+.product-placeholder {
+  color: var(--muted);
+}
+
+.product-card h3,
+.product-price {
+  color: var(--ink);
+}
+
+.product-description,
+.product-price--pending {
+  color: var(--muted);
+}
+
+.product-button:disabled {
+  color: var(--muted);
+  background: #282319;
+}
+
+.registration {
+  border-top: 1px solid rgba(211, 179, 106, 0.25);
+  background: #15130f;
+}
+
+.client-form {
+  border-color: #3b3426;
+  background: #100f0c;
+}
+
+.client-form label {
+  color: var(--ink);
+}
+
+.client-form input,
+#form-login input {
+  border-color: #514936;
+  color: var(--ink);
+  background: #191711;
+}
+
+.client-form input::placeholder,
+#form-login input::placeholder {
+  color: #8f8676;
+}
+
+.form-message {
+  color: var(--accent);
+}
+
+footer {
+  border-top: 1px solid rgba(211, 179, 106, 0.2);
+  background: #0a0908;
+}
+
+.footer-branding p,
+.footer-contact a {
+  color: var(--muted);
+}
+
+.footer-contact a:hover {
+  color: var(--accent);
+}
+
+.mobile-bottom-nav {
+  border-top-color: #393329;
+  background: #0f0e0b;
+  box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.4);
+}
+
+.bottom-nav-item {
+  color: #b7ad9c;
+}
+
+.bottom-nav-item:hover,
+.bottom-nav-item:focus-visible {
+  color: var(--accent);
+}
+
+.nav-icon {
+  filter: grayscale(0.65);
+}
+
+.catalog-no-results,
+.catalog-empty {
+  border-color: #514936;
+  color: var(--muted);
+  background: #14120e;
+}
+
+.modal-contenido {
+  border: 1px solid #514936;
+  color: var(--ink);
+  background: #14120e;
+}
+
+.modal-contenido h3 {
+  color: var(--ink);
+}
+
+.hamburguesa-button span {
+  background: var(--accent) !important;
+}
+
+@media (max-width: 768px) {
+  .hero {
+      background:
+          radial-gradient(ellipse at 50% 80%, rgba(156, 117, 47, 0.18), transparent 42%),
+          linear-gradient(160deg, #12100c, #0c0b09 70%);
+  }
+
+  .hero::after {
+      right: 10%;
+      bottom: 4%;
+      width: 58vw;
+  }
+
+  .product-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+  }
+
+  .product-image,
+  .product-placeholder {
+      aspect-ratio: 1 / 1;
+      margin-bottom: 0.8rem;
+  }
+
+  .product-card {
+      padding-bottom: 0.9rem;
+  }
+
+  .product-card h3,
+  .product-description,
+  .product-meta {
+      padding-right: 0.8rem;
+      padding-left: 0.8rem;
+  }
+
+  .product-card h3 {
+      font-size: 1rem;
+  }
+
+  .product-description {
+      font-size: 0.75rem;
+  }
+
+  .product-meta {
+      align-items: flex-start;
+      flex-direction: column;
+      gap: 0.6rem;
+  }
+
+  .product-button {
+      padding: 0.7rem 0.9rem;
+      font-size: 0.78rem;
+  }
+}
+
