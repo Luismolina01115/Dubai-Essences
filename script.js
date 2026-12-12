@@ -124,6 +124,50 @@ const renderCatalog = (query = '') => {
     document.getElementById('catalog-no-results').hidden = matchedProducts > 0;
 };
 
+const featuredSlider = document.getElementById('featured-perfume-slider');
+if (featuredSlider && catalogProducts.length > 0) {
+    const featuredCard = featuredSlider.querySelector('[data-featured-card]');
+    const featuredImage = featuredSlider.querySelector('[data-featured-image]');
+    const featuredName = featuredSlider.querySelector('[data-featured-name]');
+    const featuredPrice = featuredSlider.querySelector('[data-featured-price]');
+    const featuredProducts = [...catalogProducts];
+
+    for (let index = featuredProducts.length - 1; index > 0; index--) {
+        const randomIndex = Math.floor(Math.random() * (index + 1));
+        [featuredProducts[index], featuredProducts[randomIndex]] = [featuredProducts[randomIndex], featuredProducts[index]];
+    }
+
+    let featuredIndex = 0;
+    const showFeaturedProduct = (step = 0) => {
+        featuredIndex = (featuredIndex + step + featuredProducts.length) % featuredProducts.length;
+        const product = featuredProducts[featuredIndex];
+        featuredName.textContent = product.name;
+        featuredPrice.textContent = Number.isFinite(product.price)
+            ? new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(product.price)
+            : 'Precio próximamente';
+        featuredCard.href = `#coleccion-${product.category}`;
+        featuredImage.replaceChildren();
+
+        if (product.image) {
+            const image = document.createElement('img');
+            image.src = product.image;
+            image.alt = '';
+            featuredImage.append(image);
+        } else {
+            featuredImage.textContent = 'DE';
+        }
+    };
+
+    featuredSlider.querySelector('[data-featured-previous]').addEventListener('click', () => {
+        showFeaturedProduct(-1);
+    });
+    featuredSlider.querySelector('[data-featured-next]').addEventListener('click', () => {
+        showFeaturedProduct(1);
+    });
+    showFeaturedProduct();
+    window.setInterval(() => showFeaturedProduct(1), 3000);
+}
+
 renderCatalog(searchInput.value);
 
 searchInput.addEventListener('input', () => {
