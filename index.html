@@ -32,7 +32,7 @@
                     </div>
                 </div>
 
-                <button class="bag-button" type="button" aria-label="Abrir bolsa de compra">
+                <button class="bag-button" type="button" aria-label="Abrir bolsa de compra" aria-controls="cart-modal" aria-expanded="false">
                     Bolsa <span id="bag-count">0</span>
                 </button>
                 <button id="clear-bag-button" class="clear-bag-button" type="button" aria-label="Vaciar bolsa de compra" hidden>Vaciar bolsa</button>
@@ -173,11 +173,39 @@
             <p>Cada perfume cuenta una historia: la de una piel, una noche, un recuerdo. Aquí el lujo vive en la sutileza y la intensidad se convierte en presencia.</p>
         </section>
 
+        <section class="purchase-info" id="informacion" aria-labelledby="purchase-info-title">
+            <div class="section-heading">
+                <div>
+                    <p class="eyebrow">Antes de comprar</p>
+                    <h2 id="purchase-info-title">Información de compra</h2>
+                </div>
+                <p>Estamos preparando los detalles necesarios para ofrecerte una experiencia de compra clara y segura.</p>
+            </div>
+            <div class="purchase-info-grid">
+                <article id="envios">
+                    <h3>Envíos y entregas</h3>
+                    <p>Zonas, plazos y costes de envío pendientes de confirmar.</p>
+                </article>
+                <article id="devoluciones">
+                    <h3>Cambios y devoluciones</h3>
+                    <p>Las condiciones se publicarán antes de aceptar pedidos.</p>
+                </article>
+                <article id="pagos">
+                    <h3>Métodos de pago</h3>
+                    <p>Los pagos aún no están habilitados. No se realizará ningún cobro desde esta página.</p>
+                </article>
+                <article id="privacidad">
+                    <h3>Privacidad y cookies</h3>
+                    <p>La información legal y de privacidad está pendiente de completar con los datos del titular.</p>
+                </article>
+            </div>
+        </section>
+
         <section class="registration" id="registro">
             <div class="registration-copy">
                 <p class="eyebrow">Clientes</p>
                 <h2>Regístrate para recibir novedades y ofertas exclusivas.</h2>
-                <p>Guardaremos tus datos de forma segura para enviarte promociones, novedades y noticias de Dubai Essences.</p>
+                <p>Usaremos tus datos para gestionar el registro y enviarte novedades. El aviso de privacidad completo está pendiente de publicación.</p>
             </div>
 
             <form id="client-form" class="client-form" method="post" novalidate>
@@ -209,10 +237,38 @@
             <p>Una nueva historia está por comenzar.</p>
         </div>
         <div class="footer-contact">
-            <a href="mailto:hola@dubaiessences.com">hola@dubaiessences.com</a>
-            <a href="tel:+34123456789">+34 123 456 789</a>
+            <span>Datos de contacto pendientes de configurar.</span>
         </div>
+        <nav class="footer-legal" aria-label="Información de compra y legal">
+            <a href="#envios">Envíos</a>
+            <a href="#devoluciones">Devoluciones</a>
+            <a href="#pagos">Pagos</a>
+            <a href="#privacidad">Privacidad y cookies</a>
+        </nav>
     </footer>
+
+    <dialog id="cart-modal" class="cart-modal" aria-labelledby="cart-title">
+        <div class="cart-modal-content">
+            <button class="cerrar cart-close" type="button" data-close-cart aria-label="Cerrar bolsa">&times;</button>
+            <p class="eyebrow">Dubai Essences</p>
+            <h2 id="cart-title">Tu bolsa</h2>
+            <p class="cart-intro">Revisa los perfumes que has añadido.</p>
+            <p id="cart-empty" class="cart-empty" hidden>Tu bolsa está vacía. <a href="#coleccion" data-close-cart>Ver colección</a></p>
+            <div id="cart-content" hidden>
+                <div id="cart-items" class="cart-items" aria-live="polite"></div>
+                <div class="cart-summary">
+                    <div>
+                        <span>Subtotal de productos</span>
+                        <strong id="cart-subtotal">0,00 €</strong>
+                    </div>
+                    <p>El coste de envío se confirmará cuando estén definidas las zonas y tarifas.</p>
+                </div>
+                <p class="cart-checkout-notice">El pago y el canal de contacto aún están por configurar. El pedido no se enviará ni cobrará todavía.</p>
+                <button class="checkout-pending-button" type="button" disabled>Finalizar compra (pendiente)</button>
+                <button class="cart-clear-button" type="button" data-clear-cart>Vaciar bolsa</button>
+            </div>
+        </div>
+    </dialog>
 
     <!-- Modal / Ventana Emergente de Iniciar Sesión -->
     <div id="modal-login" class="modal" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="login-title">
