@@ -1927,6 +1927,11 @@ body {
   background: var(--accent);
 }
 
+.bag-button,
+.clear-bag-button {
+  border-radius: 999px !important;
+}
+
 .bag-button span {
   color: var(--paper);
 }
@@ -1940,6 +1945,20 @@ body {
 
 .bag-button.is-selected span {
   color: var(--accent);
+}
+
+#bag-count {
+  display: inline-grid;
+  width: 1.65em;
+  height: 1.65em;
+  margin-left: 0.35rem;
+  border-radius: 50%;
+  place-items: center;
+  color: #f3eee4 !important;
+  background: #171510;
+  font-weight: 700;
+  line-height: 1;
+  vertical-align: middle;
 }
 
 #search-input {
@@ -2802,14 +2821,14 @@ footer {
 
 .customer-chat-content h2 {
   margin: 0 2.5rem 0.5rem 0;
-  color: var(--accent);
+  color: #d3b36a;
   font-size: 1.4rem;
 }
 
 .customer-chat-status {
   min-height: 1.4rem;
   margin: 0 0 0.5rem;
-  color: var(--muted);
+  color: #d3b36a;
   font: 0.82rem/1.4 var(--sans);
 }
 
@@ -2819,7 +2838,7 @@ footer {
   right: 0.5rem;
   border: 0;
   padding: 0.3rem 0.65rem;
-  color: var(--accent) !important;
+  color: #d3b36a !important;
   background: transparent !important;
   font-size: 1.5rem;
 }
@@ -2840,7 +2859,7 @@ footer {
   border: 1px solid #403723;
   border-radius: 8px;
   padding: 0.6rem 0.75rem;
-  color: var(--paper);
+  color: #d3b36a;
   background: #100e0a;
   overflow-wrap: anywhere;
 }
@@ -2858,7 +2877,7 @@ footer {
 .customer-chat-messages .chat-message small {
   display: block;
   margin-top: 0.25rem;
-  color: var(--muted);
+  color: #d3b36a;
   font: 0.72rem var(--sans);
 }
 
@@ -2866,7 +2885,7 @@ footer {
   display: grid;
   gap: 0.5rem;
   margin-top: 0.75rem;
-  color: var(--muted);
+  color: #d3b36a;
   font: 0.8rem var(--sans);
 }
 
@@ -2880,9 +2899,14 @@ footer {
   border: 1px solid #514936;
   border-radius: 6px;
   padding: 0.65rem;
-  color: var(--paper);
+  color: #d3b36a;
   background: #100e0a;
   font: 0.9rem/1.4 var(--sans);
+}
+
+.customer-chat-content textarea::placeholder {
+  color: #d3b36a;
+  opacity: 0.7;
 }
 
 .customer-chat-content form button,

@@ -324,6 +324,8 @@ document.querySelector('.catalog-categories').addEventListener('click', () => {
 const updateBag = () => {
     const itemCount = cart.reduce((total, item) => total + item.quantity, 0);
     bagCount.textContent = String(itemCount);
+    const itemLabel = itemCount === 1 ? 'producto' : 'productos';
+    bagButton.setAttribute('aria-label', `Abrir bolsa de compra, ${itemCount} ${itemLabel}`);
     bagButton.classList.toggle('is-selected', cart.length > 0);
 
     if (clearBagButton) {

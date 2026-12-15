@@ -344,6 +344,7 @@ th {
     border: 1px solid var(--admin-line);
     border-radius: 8px;
     padding: 0.6rem 0.8rem;
+    color: var(--admin-gold);
     overflow-wrap: anywhere;
 }
 
@@ -361,8 +362,15 @@ th {
 .chat-message small {
     display: block;
     margin-top: 0.3rem;
-    color: var(--admin-muted);
+    color: var(--admin-gold);
     font-size: 0.72rem;
+}
+
+.admin-panel[data-panel="chat"] h2,
+.admin-panel[data-panel="chat"] > p,
+.admin-chat-form label,
+.admin-chat-form textarea {
+    color: var(--admin-gold);
 }
 
 .empty-state {
