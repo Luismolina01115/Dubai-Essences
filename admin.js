@@ -1,0 +1,570 @@
+const adminClient = window.SUPABASE_CONFIG?.url && window.SUPABASE_CONFIG?.anonKey
+    ? window.supabase.createClient(window.SUPABASE_CONFIG.url, window.SUPABASE_CONFIG.anonKey)
+    : null;
+
+const loginPanel = document.querySelector('[data-login-panel]');
+const loginForm = document.querySelector('[data-login-form]');
+const loginStatus = document.querySelector('[data-login-status]');
+const dashboard = document.querySelector('[data-dashboard]');
+const dashboardStatus = document.querySelector('[data-dashboard-status]');
+const signOutButton = document.querySelector('[data-sign-out]');
+const productForm = document.querySelector('[data-product-form]');
+const productList = document.querySelector('[data-product-list]');
+const contentForm = document.querySelector('[data-content-form]');
+const conversationList = document.querySelector('[data-conversation-list]');
+const adminMessages = document.querySelector('[data-admin-messages]');
+const adminChatForm = document.querySelector('[data-admin-chat-form]');
+const ordersList = document.querySelector('[data-orders-list]');
+const contentKeys = ['hero_intro', 'manifesto_title', 'manifesto_text'];
+
+let currentAdmin = null;
+let authenticatedUser = null;
+let currentConversation = null;
+let messageChannel = null;
+let conversationChannel = null;
+let products = [];
+
+const setStatus = (element, message, isError = false) => {
+    element.textContent = message;
+    element.dataset.error = String(isError);
+};
+
+const showLogin = (message = '', isError = false) => {
+    loginPanel.hidden = false;
+    dashboard.hidden = true;
+    signOutButton.hidden = !authenticatedUser;
+    setStatus(loginStatus, message, isError);
+};
+
+const showDashboard = () => {
+    loginPanel.hidden = true;
+    dashboard.hidden = false;
+    signOutButton.hidden = false;
+    document.querySelector('[data-admin-email]').textContent = currentAdmin.email;
+};
+
+const authorizeAdmin = async (user) => {
+    if (!user || !adminClient) {
+        currentAdmin = null;
+        authenticatedUser = null;
+        showLogin('No se pudo comprobar la sesión. Configura la conexión con Supabase.', true);
+        return;
+    }
+
+    authenticatedUser = user;
+    const { data, error } = await adminClient
+        .from('store_admins')
+        .select('user_id')
+        .eq('user_id', user.id)
+        .maybeSingle();
+
+    if (error) {
+        currentAdmin = null;
+        showLogin('No se pudieron comprobar los permisos. Ejecuta la migración de Supabase y vuelve a intentarlo.', true);
+        console.error('Error al comprobar permisos administrativos:', error);
+        return;
+    }
+
+    if (!data) {
+        currentAdmin = null;
+        showLogin('Esta cuenta no tiene permisos de administrador.', true);
+        return;
+    }
+
+    currentAdmin = user;
+    showDashboard();
+    await loadProducts();
+    await loadContent();
+    await loadOrders();
+    await loadConversations();
+    if (conversationChannel) {
+        await adminClient.removeChannel(conversationChannel);
+    }
+    conversationChannel = adminClient
+        .channel('admin-conversation-list')
+        .on('postgres_changes', {
+            event: '*',
+            schema: 'public',
+            table: 'store_conversations'
+        }, loadConversations)
+        .subscribe();
+};
+
+const setActiveTab = (name) => {
+    document.querySelectorAll('[data-tab]').forEach((button) => {
+        const selected = button.dataset.tab === name;
+        button.setAttribute('aria-selected', String(selected));
+    });
+    document.querySelectorAll('.admin-panel[data-panel]').forEach((panel) => {
+        panel.hidden = panel.dataset.panel !== name;
+    });
+};
+
+document.querySelectorAll('[data-tab]').forEach((button) => {
+    button.addEventListener('click', () => setActiveTab(button.dataset.tab));
+});
+
+const renderProducts = () => {
+    productList.replaceChildren();
+
+    if (products.length === 0) {
+        const empty = document.createElement('p');
+        empty.className = 'empty-state';
+        empty.textContent = 'No hay productos para mostrar.';
+        productList.append(empty);
+        return;
+    }
+
+    products.forEach((product) => {
+        const button = document.createElement('button');
+        button.className = 'admin-product-item';
+        button.type = 'button';
+        button.dataset.productId = product.id;
+
+        const name = document.createElement('strong');
+        name.textContent = product.name;
+        const details = document.createElement('span');
+        const price = product.price === null
+            ? 'Precio pendiente'
+            : new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(product.price);
+        details.textContent = `${product.category} · ${price} · ${product.stock} unidades${product.active ? '' : ' · Oculto'}`;
+        button.append(name, details);
+        productList.append(button);
+    });
+};
+
+const resetProductForm = () => {
+    productForm.reset();
+    productForm.elements.id.value = '';
+    productForm.elements.stock.value = '0';
+    productForm.elements.active.checked = true;
+    document.querySelector('[data-product-form-title]').textContent = 'Nuevo perfume';
+};
+
+const loadProducts = async () => {
+    const { data, error } = await adminClient
+        .from('store_products')
+        .select('id, name, category, description, image, price, stock, active')
+        .order('category')
+        .order('name');
+
+    if (error) {
+        setStatus(dashboardStatus, 'No se pudieron cargar los productos. Comprueba la migración y los permisos.', true);
+        console.error('Error al cargar productos:', error);
+        return;
+    }
+
+    if (data.length === 0 && Array.isArray(window.PERFUME_CATALOG) && window.PERFUME_CATALOG.length > 0) {
+        const initialProducts = window.PERFUME_CATALOG.map((product) => ({
+            id: product.name,
+            name: product.name,
+            category: product.category,
+            description: product.description,
+            image: product.image || null,
+            price: Number.isFinite(product.price) ? product.price : null,
+            stock: 0,
+            active: true
+        }));
+        const { error: seedError } = await adminClient.from('store_products').insert(initialProducts);
+
+        if (seedError) {
+            setStatus(dashboardStatus, 'El catálogo está vacío y no se pudieron importar los productos iniciales.', true);
+            console.error('Error al importar el catálogo inicial:', seedError);
+            return;
+        }
+
+        setStatus(dashboardStatus, 'Catálogo inicial importado. Ajusta las unidades disponibles antes de publicar la disponibilidad.');
+        return loadProducts();
+    }
+
+    const existingIds = new Set(data.map((product) => product.id));
+    const missingProducts = window.PERFUME_CATALOG
+        .filter((product) => !existingIds.has(product.name))
+        .map((product) => ({
+            id: product.name,
+            name: product.name,
+            category: product.category,
+            description: product.description,
+            image: product.image || null,
+            price: Number.isFinite(product.price) ? product.price : null,
+            stock: 0,
+            active: true
+        }));
+    let catalogChanged = false;
+
+    if (missingProducts.length > 0) {
+        const { error: insertError } = await adminClient.from('store_products').insert(missingProducts);
+        if (insertError) {
+            setStatus(dashboardStatus, 'No se pudieron añadir los perfumes nuevos al catálogo.', true);
+            console.error('Error al añadir perfumes al catálogo:', insertError);
+            return;
+        }
+        catalogChanged = true;
+    }
+
+    const rayhaanKiss = data.find((product) => product.id === 'Rayhaan Kiss');
+    if (rayhaanKiss && rayhaanKiss.category !== 'mujer') {
+        const { error: categoryError } = await adminClient
+            .from('store_products')
+            .update({ category: 'mujer', updated_at: new Date().toISOString() })
+            .eq('id', rayhaanKiss.id);
+
+        if (categoryError) {
+            setStatus(dashboardStatus, 'No se pudo mover Rayhaan Kiss a la categoría de mujer.', true);
+            console.error('Error al actualizar la categoría de Rayhaan Kiss:', categoryError);
+            return;
+        }
+        catalogChanged = true;
+    }
+
+    if (catalogChanged) {
+        setStatus(dashboardStatus, `Catálogo actualizado: ${missingProducts.length} perfumes nuevos y Rayhaan Kiss en mujer.`);
+        return loadProducts();
+    }
+
+    products = data.map((product) => ({
+        ...product,
+        price: product.price === null ? null : Number(product.price)
+    }));
+    renderProducts();
+};
+
+productList.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-product-id]');
+    if (!button) {
+        return;
+    }
+
+    const product = products.find((item) => item.id === button.dataset.productId);
+    if (!product) {
+        setStatus(dashboardStatus, 'No se encontró el producto seleccionado.', true);
+        return;
+    }
+
+    productForm.elements.id.value = product.id;
+    productForm.elements.name.value = product.name;
+    productForm.elements.category.value = product.category;
+    productForm.elements.description.value = product.description;
+    productForm.elements.image.value = product.image || '';
+    productForm.elements.price.value = product.price ?? '';
+    productForm.elements.stock.value = product.stock;
+    productForm.elements.active.checked = product.active;
+    document.querySelector('[data-product-form-title]').textContent = `Editando: ${product.name}`;
+    productForm.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+});
+
+document.querySelector('[data-new-product]').addEventListener('click', resetProductForm);
+document.querySelector('[data-cancel-product]').addEventListener('click', resetProductForm);
+
+productForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (!productForm.reportValidity()) {
+        return;
+    }
+
+    const formData = new FormData(productForm);
+    const name = formData.get('name').toString().trim();
+    const priceValue = formData.get('price').toString().trim();
+    const stock = Number(formData.get('stock'));
+
+    if (!name || !Number.isSafeInteger(stock) || stock < 0 ||
+        (priceValue && (!Number.isFinite(Number(priceValue)) || Number(priceValue) < 0))) {
+        setStatus(dashboardStatus, 'Revisa el nombre, precio y unidades del producto.', true);
+        return;
+    }
+
+    const row = {
+        id: formData.get('id').toString() || name,
+        name,
+        category: formData.get('category').toString(),
+        description: formData.get('description').toString().trim(),
+        image: formData.get('image').toString().trim() || null,
+        price: priceValue ? Number(priceValue) : null,
+        stock,
+        active: productForm.elements.active.checked,
+        updated_at: new Date().toISOString()
+    };
+    const submitButton = productForm.querySelector('[type="submit"]');
+    submitButton.disabled = true;
+
+    const { error } = await adminClient.from('store_products').upsert(row);
+    submitButton.disabled = false;
+
+    if (error) {
+        setStatus(dashboardStatus, 'No se pudo guardar el producto. Comprueba si el nombre ya está en uso.', true);
+        console.error('Error al guardar producto:', error);
+        return;
+    }
+
+    setStatus(dashboardStatus, 'Producto guardado.');
+    resetProductForm();
+    await loadProducts();
+});
+
+const loadContent = async () => {
+    const { data, error } = await adminClient
+        .from('store_content')
+        .select('key, value')
+        .in('key', contentKeys);
+
+    if (error) {
+        setStatus(dashboardStatus, 'No se pudo cargar el contenido editable.', true);
+        console.error('Error al cargar contenido:', error);
+        return;
+    }
+
+    data.forEach((entry) => {
+        if (contentKeys.includes(entry.key) && contentForm.elements[entry.key]) {
+            contentForm.elements[entry.key].value = entry.value;
+        }
+    });
+};
+
+contentForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (!contentForm.reportValidity()) {
+        return;
+    }
+
+    const rows = contentKeys.map((key) => ({
+        key,
+        value: contentForm.elements[key].value.trim(),
+        updated_at: new Date().toISOString()
+    }));
+    const { error } = await adminClient.from('store_content').upsert(rows);
+
+    if (error) {
+        setStatus(dashboardStatus, 'No se pudo guardar el contenido.', true);
+        console.error('Error al guardar contenido:', error);
+        return;
+    }
+
+    setStatus(dashboardStatus, 'Contenido guardado.');
+});
+
+const loadOrders = async () => {
+    const { data, error } = await adminClient
+        .from('store_orders')
+        .select('id, customer_name, customer_email, status, total, items, created_at')
+        .order('created_at', { ascending: false });
+
+    if (error) {
+        setStatus(dashboardStatus, 'No se pudieron consultar los pedidos.', true);
+        console.error('Error al cargar pedidos:', error);
+        return;
+    }
+
+    ordersList.replaceChildren();
+    if (data.length === 0) {
+        const row = document.createElement('tr');
+        const cell = document.createElement('td');
+        cell.colSpan = 6;
+        cell.textContent = 'Todavía no hay pedidos registrados.';
+        row.append(cell);
+        ordersList.append(row);
+        return;
+    }
+
+    data.forEach((order) => {
+        const row = document.createElement('tr');
+        [
+            new Intl.DateTimeFormat('es-ES', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(order.created_at)),
+            order.customer_name,
+            order.customer_email,
+            order.status,
+            Array.isArray(order.items)
+                ? order.items.map((item) => `${item.quantity || 1} × ${item.name || 'Producto'}`).join(', ')
+                : '—',
+            new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(Number(order.total))
+        ].forEach((value) => {
+            const cell = document.createElement('td');
+            cell.textContent = value;
+            row.append(cell);
+        });
+        ordersList.append(row);
+    });
+};
+
+const renderMessages = (container, messages, customerId) => {
+    container.replaceChildren();
+    messages.forEach((message) => {
+        const item = document.createElement('article');
+        item.className = `chat-message ${message.sender_id === customerId ? 'chat-message--customer' : 'chat-message--admin'}`;
+        const body = document.createElement('div');
+        body.textContent = message.body;
+        const time = document.createElement('small');
+        time.textContent = new Intl.DateTimeFormat('es-ES', { dateStyle: 'short', timeStyle: 'short' })
+            .format(new Date(message.created_at));
+        item.append(body, time);
+        container.append(item);
+    });
+    container.scrollTop = container.scrollHeight;
+};
+
+const loadConversationMessages = async () => {
+    if (!currentConversation) {
+        return;
+    }
+
+    const { data, error } = await adminClient
+        .from('store_messages')
+        .select('id, sender_id, body, created_at')
+        .eq('conversation_id', currentConversation.id)
+        .order('created_at');
+
+    if (error) {
+        setStatus(dashboardStatus, 'No se pudieron cargar los mensajes.', true);
+        console.error('Error al cargar mensajes:', error);
+        return;
+    }
+
+    renderMessages(adminMessages, data, currentConversation.customer_id);
+};
+
+const selectConversation = async (conversation) => {
+    currentConversation = conversation;
+    document.querySelector('[data-chat-empty]').hidden = true;
+    adminChatForm.hidden = false;
+    conversationList.querySelectorAll('[data-conversation-id]').forEach((button) => {
+        button.setAttribute('aria-current', String(button.dataset.conversationId === conversation.id));
+    });
+
+    if (messageChannel) {
+        await adminClient.removeChannel(messageChannel);
+    }
+
+    await loadConversationMessages();
+    messageChannel = adminClient
+        .channel(`admin-chat-${conversation.id}`)
+        .on('postgres_changes', {
+            event: 'INSERT',
+            schema: 'public',
+            table: 'store_messages',
+            filter: `conversation_id=eq.${conversation.id}`
+        }, loadConversationMessages)
+        .subscribe();
+};
+
+const loadConversations = async () => {
+    const { data, error } = await adminClient
+        .from('store_conversations')
+        .select('id, customer_id, customer_name, customer_email, updated_at')
+        .order('updated_at', { ascending: false });
+
+    if (error) {
+        setStatus(dashboardStatus, 'No se pudo cargar la bandeja del chat.', true);
+        console.error('Error al cargar conversaciones:', error);
+        return;
+    }
+
+    conversationList.replaceChildren();
+    if (data.length === 0) {
+        const empty = document.createElement('p');
+        empty.className = 'empty-state';
+        empty.textContent = 'Todavía no hay conversaciones.';
+        conversationList.append(empty);
+        return;
+    }
+
+    data.forEach((conversation) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'conversation-button';
+        button.dataset.conversationId = conversation.id;
+        button.setAttribute('aria-current', String(currentConversation?.id === conversation.id));
+        const name = document.createElement('strong');
+        name.textContent = conversation.customer_name;
+        const email = document.createElement('span');
+        email.textContent = conversation.customer_email;
+        button.append(name, email);
+        button.addEventListener('click', () => selectConversation(conversation));
+        conversationList.append(button);
+    });
+};
+
+adminChatForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const body = adminChatForm.elements.body.value.trim();
+    if (!body || !currentConversation) {
+        return;
+    }
+
+    const submitButton = adminChatForm.querySelector('[type="submit"]');
+    submitButton.disabled = true;
+    const { error } = await adminClient.from('store_messages').insert({
+        conversation_id: currentConversation.id,
+        sender_id: currentAdmin.id,
+        body
+    });
+    submitButton.disabled = false;
+
+    if (error) {
+        setStatus(dashboardStatus, 'No se pudo enviar la respuesta.', true);
+        console.error('Error al enviar respuesta:', error);
+        return;
+    }
+
+    adminChatForm.reset();
+    await loadConversationMessages();
+    await loadConversations();
+});
+
+loginForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (!adminClient) {
+        setStatus(loginStatus, 'La conexión con Supabase no está configurada.', true);
+        return;
+    }
+
+    const submitButton = loginForm.querySelector('[type="submit"]');
+    submitButton.disabled = true;
+    const formData = new FormData(loginForm);
+    const { data, error } = await adminClient.auth.signInWithPassword({
+        email: formData.get('email').toString().trim().toLowerCase(),
+        password: formData.get('password').toString()
+    });
+    submitButton.disabled = false;
+
+    if (error) {
+        setStatus(loginStatus, 'No se pudo iniciar sesión. Revisa tus credenciales y la confirmación del email.', true);
+        console.error('Error en el acceso administrativo:', error);
+        return;
+    }
+
+    await authorizeAdmin(data.user);
+});
+
+signOutButton.addEventListener('click', async () => {
+    const { error } = await adminClient.auth.signOut();
+    if (error) {
+        setStatus(dashboardStatus, 'No se pudo cerrar la sesión.', true);
+        console.error('Error al cerrar sesión administrativa:', error);
+        return;
+    }
+
+    currentAdmin = null;
+    authenticatedUser = null;
+    currentConversation = null;
+    if (conversationChannel) {
+        await adminClient.removeChannel(conversationChannel);
+        conversationChannel = null;
+    }
+    if (messageChannel) {
+        await adminClient.removeChannel(messageChannel);
+        messageChannel = null;
+    }
+    showLogin('Sesión cerrada.');
+});
+
+if (adminClient) {
+    adminClient.auth.getSession().then(({ data, error }) => {
+        if (error) {
+            setStatus(loginStatus, 'No se pudo comprobar la sesión.', true);
+            console.error('Error al recuperar la sesión administrativa:', error);
+            return;
+        }
+        if (data.session) {
+            authorizeAdmin(data.session.user);
+        }
+    });
+}

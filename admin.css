@@ -1,0 +1,397 @@
+:root {
+    color-scheme: dark;
+    --admin-bg: #100e0a;
+    --admin-panel: #19160f;
+    --admin-line: #403723;
+    --admin-text: #f7f4ef;
+    --admin-muted: #b7ad9a;
+    --admin-gold: #d3b36a;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    color: var(--admin-text);
+    background: var(--admin-bg);
+    font: 16px/1.5 "El Messiri", Georgia, serif;
+}
+
+button,
+input,
+textarea,
+select {
+    font: inherit;
+}
+
+button {
+    border: 1px solid var(--admin-gold);
+    border-radius: 6px;
+    padding: 0.65rem 1rem;
+    color: #17130b;
+    background: var(--admin-gold);
+    cursor: pointer;
+}
+
+button:hover {
+    background: #e4c981;
+}
+
+button:disabled {
+    opacity: 0.6;
+    cursor: wait;
+}
+
+[hidden] {
+    display: none !important;
+}
+
+.admin-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    border-bottom: 1px solid var(--admin-line);
+    padding: 1rem clamp(1rem, 5vw, 4rem);
+}
+
+.admin-header a {
+    color: var(--admin-gold);
+    font-size: 1.2rem;
+    text-decoration: none;
+}
+
+.admin-header a span {
+    margin-left: 0.5rem;
+    color: var(--admin-muted);
+    font-size: 0.85rem;
+}
+
+.admin-main {
+    width: min(1200px, 100%);
+    margin: 0 auto;
+    padding: clamp(1rem, 4vw, 3rem);
+}
+
+.admin-login {
+    width: min(100%, 440px);
+    margin: 8vh auto;
+    border: 1px solid var(--admin-line);
+    border-radius: 12px;
+    padding: 2rem;
+    background: var(--admin-panel);
+}
+
+h1,
+h2,
+h3,
+p {
+    margin-top: 0;
+}
+
+h1 {
+    margin-bottom: 0.4rem;
+    font-size: clamp(1.8rem, 4vw, 2.7rem);
+}
+
+h2 {
+    margin-bottom: 0.4rem;
+    font-size: 1.6rem;
+}
+
+.eyebrow {
+    margin-bottom: 0.5rem;
+    color: var(--admin-gold);
+    font: 600 0.75rem/1.4 Arial, sans-serif;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+}
+
+.admin-login > p:not(.eyebrow),
+.panel-heading p,
+.admin-panel > p,
+.admin-form label,
+.admin-status,
+.dashboard-heading > span {
+    color: var(--admin-muted);
+}
+
+.admin-form,
+.admin-login form {
+    display: grid;
+    gap: 1rem;
+}
+
+.admin-form label,
+.admin-login label,
+.admin-chat-form label {
+    display: grid;
+    gap: 0.35rem;
+    font-size: 0.9rem;
+}
+
+input,
+textarea,
+select {
+    width: 100%;
+    border: 1px solid var(--admin-line);
+    border-radius: 5px;
+    padding: 0.65rem 0.75rem;
+    color: var(--admin-text);
+    background: #100e0a;
+}
+
+textarea {
+    resize: vertical;
+}
+
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible,
+button:focus-visible {
+    outline: 2px solid var(--admin-gold);
+    outline-offset: 2px;
+}
+
+.admin-status {
+    min-height: 1.5rem;
+    margin: 0.75rem 0 0;
+}
+
+.admin-status[data-error="true"] {
+    color: #f19b8b;
+}
+
+.dashboard-heading {
+    display: flex;
+    align-items: end;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+}
+
+.admin-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin: 1.5rem 0;
+    border-bottom: 1px solid var(--admin-line);
+    padding-bottom: 1rem;
+}
+
+.admin-tabs button {
+    color: var(--admin-text);
+    background: transparent;
+}
+
+.admin-tabs button[aria-selected="true"] {
+    color: #17130b;
+    background: var(--admin-gold);
+}
+
+.admin-panel {
+    border: 1px solid var(--admin-line);
+    border-radius: 10px;
+    padding: clamp(1rem, 3vw, 2rem);
+    background: var(--admin-panel);
+}
+
+.panel-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1rem;
+}
+
+.product-admin-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(280px, 0.85fr);
+    align-items: start;
+    gap: 1.5rem;
+}
+
+.admin-product-list,
+.conversation-list {
+    display: grid;
+    align-content: start;
+    gap: 0.5rem;
+    max-height: 70vh;
+    overflow: auto;
+}
+
+.admin-product-item,
+.conversation-button {
+    width: 100%;
+    border: 1px solid var(--admin-line);
+    border-radius: 6px;
+    padding: 0.75rem;
+    color: var(--admin-text);
+    background: #100e0a;
+    text-align: left;
+}
+
+.admin-product-item:hover,
+.conversation-button:hover,
+.conversation-button[aria-current="true"] {
+    border-color: var(--admin-gold);
+    background: #211c12;
+}
+
+.admin-product-item strong,
+.admin-product-item span,
+.conversation-button strong,
+.conversation-button span {
+    display: block;
+}
+
+.admin-product-item span,
+.conversation-button span {
+    color: var(--admin-muted);
+    font-size: 0.82rem;
+}
+
+.product-editor {
+    border: 1px solid var(--admin-line);
+    border-radius: 8px;
+    padding: 1rem;
+}
+
+.form-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.75rem;
+}
+
+.checkbox-label {
+    display: flex !important;
+    align-items: center;
+    gap: 0.5rem !important;
+}
+
+.checkbox-label input {
+    width: auto;
+}
+
+.form-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.button-secondary {
+    border-color: var(--admin-line);
+    color: var(--admin-text);
+    background: transparent;
+}
+
+.admin-table-wrap {
+    overflow-x: auto;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+}
+
+th,
+td {
+    border-bottom: 1px solid var(--admin-line);
+    padding: 0.8rem;
+    vertical-align: top;
+}
+
+th {
+    color: var(--admin-gold);
+    font-size: 0.85rem;
+}
+
+.content-editor {
+    max-width: 760px;
+}
+
+.admin-chat-layout {
+    display: grid;
+    grid-template-columns: minmax(200px, 0.7fr) minmax(0, 1.5fr);
+    min-height: 380px;
+    gap: 1rem;
+}
+
+.admin-chat-thread {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    border: 1px solid var(--admin-line);
+    border-radius: 8px;
+    padding: 1rem;
+}
+
+.admin-chat-messages {
+    display: grid;
+    align-content: start;
+    flex: 1;
+    gap: 0.6rem;
+    max-height: 50vh;
+    overflow: auto;
+    margin-bottom: 1rem;
+}
+
+.chat-message {
+    max-width: min(85%, 34rem);
+    border: 1px solid var(--admin-line);
+    border-radius: 8px;
+    padding: 0.6rem 0.8rem;
+    overflow-wrap: anywhere;
+}
+
+.chat-message--admin {
+    justify-self: end;
+    border-color: rgba(211, 179, 106, 0.5);
+    background: #282213;
+}
+
+.chat-message--customer {
+    justify-self: start;
+    background: #100e0a;
+}
+
+.chat-message small {
+    display: block;
+    margin-top: 0.3rem;
+    color: var(--admin-muted);
+    font-size: 0.72rem;
+}
+
+.empty-state {
+    color: var(--admin-muted);
+}
+
+.admin-chat-form {
+    display: grid;
+    gap: 0.5rem;
+}
+
+@media (max-width: 760px) {
+    .product-admin-layout,
+    .admin-chat-layout {
+        grid-template-columns: 1fr;
+    }
+
+    .admin-product-list,
+    .conversation-list {
+        max-height: 32vh;
+    }
+
+    .dashboard-heading,
+    .panel-heading {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .admin-chat-thread {
+        min-height: 340px;
+    }
+}

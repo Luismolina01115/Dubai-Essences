@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow">
+    <title>Administración | Dubai Essences</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=El+Messiri:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../admin.css">
+</head>
+<body>
+    <header class="admin-header">
+        <a href="../index.html">Dubai Essences <span>Administración</span></a>
+        <button type="button" data-sign-out hidden>Cerrar sesión</button>
+    </header>
+
+    <main class="admin-main">
+        <section class="admin-login" data-login-panel>
+            <p class="eyebrow">Acceso privado</p>
+            <h1>Panel de administración</h1>
+            <p>Inicia sesión con la cuenta administrativa de la tienda.</p>
+            <form data-login-form>
+                <label>Email
+                    <input type="email" name="email" autocomplete="username" required>
+                </label>
+                <label>Contraseña
+                    <input type="password" name="password" autocomplete="current-password" required>
+                </label>
+                <button type="submit">Entrar al panel</button>
+            </form>
+            <p class="admin-status" data-login-status role="status"></p>
+        </section>
+
+        <section class="admin-dashboard" data-dashboard hidden>
+            <div class="dashboard-heading">
+                <div>
+                    <p class="eyebrow">Dubai Essences</p>
+                    <h1>Panel de administración</h1>
+                </div>
+                <span data-admin-email></span>
+            </div>
+            <p class="admin-status" data-dashboard-status role="status" aria-live="polite"></p>
+
+            <nav class="admin-tabs" aria-label="Secciones de administración">
+                <button type="button" data-tab="products" aria-selected="true">Productos y stock</button>
+                <button type="button" data-tab="orders" aria-selected="false">Pedidos</button>
+                <button type="button" data-tab="content" aria-selected="false">Contenido</button>
+                <button type="button" data-tab="chat" aria-selected="false">Chat</button>
+            </nav>
+
+            <section class="admin-panel" data-panel="products">
+                <div class="panel-heading">
+                    <div>
+                        <h2>Productos y stock</h2>
+                        <p>Edita nombre, categoría, descripción, precio, disponibilidad e imagen (ruta o URL).</p>
+                    </div>
+                    <button type="button" data-new-product>Nuevo perfume</button>
+                </div>
+                <div class="product-admin-layout">
+                    <div class="admin-product-list" data-product-list aria-live="polite"></div>
+                    <form class="admin-form product-editor" data-product-form>
+                        <h3 data-product-form-title>Nuevo perfume</h3>
+                        <input type="hidden" name="id">
+                        <label>Nombre
+                            <input name="name" maxlength="120" required>
+                        </label>
+                        <label>Categoría
+                            <select name="category" required>
+                                <option value="hombre">Hombre</option>
+                                <option value="mujer">Mujer</option>
+                                <option value="unisex">Unisex</option>
+                            </select>
+                        </label>
+                        <label>Descripción
+                            <textarea name="description" rows="3" maxlength="1000" required></textarea>
+                        </label>
+                        <label>Imagen (ruta o URL)
+                            <input name="image" type="text" maxlength="500" placeholder="images/perfumes/...">
+                        </label>
+                        <div class="form-row">
+                            <label>Precio (€)
+                                <input name="price" type="number" min="0" step="0.01">
+                            </label>
+                            <label>Unidades
+                                <input name="stock" type="number" min="0" step="1" value="0" required>
+                            </label>
+                        </div>
+                        <label class="checkbox-label">
+                            <input name="active" type="checkbox" checked>
+                            Visible en la tienda
+                        </label>
+                        <div class="form-actions">
+                            <button type="submit">Guardar cambios</button>
+                            <button type="button" class="button-secondary" data-cancel-product>Limpiar</button>
+                        </div>
+                    </form>
+                </div>
+            </section>
+
+            <section class="admin-panel" data-panel="orders" hidden>
+                <h2>Pedidos</h2>
+                <p>Vista de consulta. La compra online todavía no está habilitada.</p>
+                <div class="admin-table-wrap">
+                    <table>
+                        <thead>
+                            <tr><th>Fecha</th><th>Cliente</th><th>Email</th><th>Estado</th><th>Artículos</th><th>Total</th></tr>
+                        </thead>
+                        <tbody data-orders-list></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section class="admin-panel" data-panel="content" hidden>
+                <h2>Contenido de la página</h2>
+                <p>Actualiza textos que se muestran en la página pública.</p>
+                <form class="admin-form content-editor" data-content-form>
+                    <label>Texto de bienvenida
+                        <textarea name="hero_intro" rows="3" required></textarea>
+                    </label>
+                    <label>Título de nuestra historia
+                        <input name="manifesto_title" maxlength="160" required>
+                    </label>
+                    <label>Texto de nuestra historia
+                        <textarea name="manifesto_text" rows="4" required></textarea>
+                    </label>
+                    <button type="submit">Guardar contenido</button>
+                </form>
+            </section>
+
+            <section class="admin-panel" data-panel="chat" hidden>
+                <h2>Chat con clientes</h2>
+                <p>Responde aquí a los mensajes enviados desde la tienda.</p>
+                <div class="admin-chat-layout">
+                    <div class="conversation-list" data-conversation-list aria-live="polite"></div>
+                    <div class="admin-chat-thread">
+                        <p class="empty-state" data-chat-empty>Selecciona una conversación.</p>
+                        <div class="admin-chat-messages" data-admin-messages aria-live="polite"></div>
+                        <form class="admin-chat-form" data-admin-chat-form hidden>
+                            <label for="admin-chat-input">Tu respuesta</label>
+                            <textarea id="admin-chat-input" name="body" maxlength="4000" required></textarea>
+                            <button type="submit">Enviar respuesta</button>
+                        </form>
+                    </div>
+                </div>
+            </section>
+        </section>
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="../supabase-config.js"></script>
+    <script src="../catalog-data.js"></script>
+    <script src="../admin.js"></script>
+</body>
+</html>

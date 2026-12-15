@@ -104,7 +104,7 @@
                     </a>
                     <button class="featured-perfume-control" type="button" data-featured-next aria-label="Mostrar siguiente perfume">›</button>
                 </div>
-                <p class="intro">Fragancias creadas para acompañar momentos inolvidables, con un estilo elegante, íntimo y memorables.</p>
+                <p class="intro" data-store-content="hero_intro">Fragancias creadas para acompañar momentos inolvidables, con un estilo elegante, íntimo y memorables.</p>
                 <div class="hero-actions">
                     <a class="primary-button" href="#coleccion">Descubrir la colección <span>→</span></a>
                     <button class="secondary-button" type="button" data-scroll="#registro">Registrarme</button>
@@ -140,6 +140,7 @@
                 <a href="#coleccion-mujer">Mujer</a>
                 <a href="#coleccion-unisex">Unisex</a>
             </nav>
+            <p class="catalog-no-results" id="catalog-sync-status" role="status" aria-live="polite" hidden></p>
             <p class="catalog-no-results" id="catalog-no-results" aria-live="polite" hidden>No encontramos perfumes con esa búsqueda. Prueba con otro nombre, marca o nota.</p>
 
             <section class="catalog-category" id="coleccion-hombre" data-catalog-category="hombre" aria-labelledby="hombre-title">
@@ -169,8 +170,9 @@
 
         <section class="manifesto" id="nosotros">
             <p class="eyebrow">DUBAI ESSENCE</p>
-            <h2>Fragancias con algo que decir.</h2>
-            <p>Cada perfume cuenta una historia: la de una piel, una noche, un recuerdo. Aquí el lujo vive en la sutileza y la intensidad se convierte en presencia.</p>
+            <h2 data-store-content="manifesto_title">Fragancias con algo que decir.</h2>
+            <p data-store-content="manifesto_text">Cada perfume cuenta una historia: la de una piel, una noche, un recuerdo. Aquí el lujo vive en la sutileza y la intensidad se convierte en presencia.</p>
+            <p class="catalog-no-results" id="store-content-status" role="status" aria-live="polite" hidden></p>
         </section>
 
         <section class="purchase-info" id="informacion" aria-labelledby="purchase-info-title">
@@ -270,6 +272,28 @@
         </div>
     </dialog>
 
+    <dialog id="product-image-modal" class="product-image-modal" aria-labelledby="product-image-caption">
+        <button class="product-image-modal-close" type="button" aria-label="Cerrar imagen">&times;</button>
+        <img class="product-image-modal-content" alt="">
+        <p id="product-image-caption" class="product-image-modal-caption"></p>
+    </dialog>
+
+    <button class="customer-chat-launcher" type="button" data-open-chat>Chat con la tienda</button>
+    <dialog id="customer-chat-modal" class="customer-chat-modal" aria-labelledby="customer-chat-title">
+        <div class="customer-chat-content">
+            <button class="customer-chat-close" type="button" data-close-chat aria-label="Cerrar chat">&times;</button>
+            <h2 id="customer-chat-title">Chat con la tienda</h2>
+            <p class="customer-chat-status" data-chat-status aria-live="polite"></p>
+            <button type="button" data-chat-login hidden>Iniciar sesión para chatear</button>
+            <div class="customer-chat-messages" data-chat-messages aria-live="polite"></div>
+            <form data-chat-form>
+                <label for="customer-chat-input">Tu mensaje</label>
+                <textarea id="customer-chat-input" name="message" maxlength="4000" required></textarea>
+                <button type="submit">Enviar mensaje</button>
+            </form>
+        </div>
+    </dialog>
+
     <!-- Modal / Ventana Emergente de Iniciar Sesión -->
     <div id="modal-login" class="modal" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="login-title">
         <div class="modal-contenido">
@@ -285,12 +309,7 @@
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="catalog-data.js"></script>
-    <script>
-        window.SUPABASE_CONFIG = {
-            url: 'https://fnpjuqazkahmqlmsjlox.supabase.co',
-            anonKey: 'sb_publishable_h0l5H1lIstJIsH_9lbl2fA_JQZJUDxp'
-        };
-    </script>
+    <script src="supabase-config.js"></script>
     <script src="script.js"></script>
 </body>
 </html>

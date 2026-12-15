@@ -394,9 +394,31 @@ h2 {
     display: block;
     width: 100%;
     aspect-ratio: 1 / 1.1;
-    margin-bottom: 1.1rem;
+    margin-bottom: 0;
     object-fit: cover;
     background: var(--highlight);
+}
+
+.product-image-trigger {
+    display: block;
+    width: 100%;
+    margin: 0 0 1.1rem;
+    border: 0;
+    border-radius: 0;
+    padding: 0;
+    background: transparent;
+    cursor: zoom-in;
+    transition: none;
+}
+
+.product-image-trigger:hover {
+    background: transparent;
+    transform: none;
+}
+
+.product-image-trigger:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
 }
 
 .product-card h3 {
@@ -1943,7 +1965,7 @@ body {
 .product-button,
 .client-form button,
 #form-login button,
-button:not(.hamburguesa-button):not(.cerrar) {
+button:not(.hamburguesa-button):not(.cerrar):not(.product-image-trigger) {
   color: #17130b;
   background: var(--accent);
 }
@@ -1952,7 +1974,7 @@ button:not(.hamburguesa-button):not(.cerrar) {
 .product-button:hover,
 .client-form button:hover,
 #form-login button:hover,
-button:not(.hamburguesa-button):not(.cerrar):hover {
+button:not(.hamburguesa-button):not(.cerrar):not(.product-image-trigger):hover {
   color: #17130b;
   background: #e4c981;
 }
@@ -2078,6 +2100,11 @@ h1 em {
   border-color: #514936;
   color: var(--ink);
   background: #14120e;
+}
+
+.product-image-modal[open] {
+  display: grid;
+  place-items: center;
 }
 
 .catalog-categories a:hover,
@@ -2238,6 +2265,10 @@ footer {
   .product-image,
   .product-placeholder {
       aspect-ratio: 1 / 1;
+  }
+
+  .product-image-trigger,
+  .product-placeholder {
       margin-bottom: 0.8rem;
   }
 
@@ -2283,10 +2314,11 @@ footer {
 
 .featured-perfume-card {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 1.2rem;
+  gap: 1rem;
   min-width: 0;
-  min-height: 270px;
+  min-height: 0;
   border: 1px solid rgba(211, 179, 106, 0.34);
   border-radius: 16px;
   padding: 1rem;
@@ -2303,11 +2335,11 @@ footer {
 
 .featured-perfume-image {
   display: flex;
-  flex: 0 0 230px;
+  flex: 0 0 auto;
   align-items: center;
   justify-content: center;
-  width: 230px;
-  height: 230px;
+  width: min(100%, 340px);
+  aspect-ratio: 1;
   overflow: hidden;
   border-radius: 12px;
   color: var(--accent);
@@ -2326,12 +2358,13 @@ footer {
   flex-direction: column;
   gap: 0.4rem;
   min-width: 0;
+  text-align: center;
 }
 
 .hero .featured-perfume-name {
   max-width: none;
   margin: 0;
-  color: var(--ink);
+  color: #d3b36a;
   font: 600 clamp(1.5rem, 3vw, 2.3rem)/1.1 var(--sans);
   overflow-wrap: anywhere;
 }
@@ -2368,15 +2401,13 @@ footer {
   }
 
   .featured-perfume-card {
-      gap: 0.8rem;
-      min-height: 158px;
+      gap: 0.75rem;
+      min-height: 0;
       padding: 0.7rem;
   }
 
   .featured-perfume-image {
-      flex-basis: 132px;
-      width: 132px;
-      height: 132px;
+      width: min(100%, 280px);
   }
 
   .hero .featured-perfume-name {
@@ -2398,11 +2429,6 @@ footer {
       grid-template-columns: 34px minmax(0, 1fr) 34px;
   }
 
-  .featured-perfume-image {
-      flex-basis: 108px;
-      width: 108px;
-      height: 108px;
-  }
 }
 
 .hero {
@@ -2492,6 +2518,50 @@ footer {
   overflow: visible;
   color: var(--ink);
   background: transparent;
+}
+
+.product-image-modal {
+  position: fixed;
+  inset: 0;
+  width: min(92vw, 900px);
+  max-width: none;
+  max-height: 92dvh;
+  margin: auto;
+  border: 1px solid rgba(211, 179, 106, 0.4);
+  padding: clamp(1rem, 3vw, 2rem);
+  color: var(--ink);
+  background: #14120e;
+}
+
+.product-image-modal::backdrop {
+  background: rgba(0, 0, 0, 0.82);
+}
+
+.product-image-modal-content {
+  display: block;
+  max-width: 100%;
+  max-height: calc(92dvh - 5rem);
+  object-fit: contain;
+}
+
+.product-image-modal-caption {
+  margin: 0.75rem 3rem 0;
+  color: var(--accent);
+  font-size: 1.1rem;
+  text-align: center;
+}
+
+.product-image-modal-close {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.75rem;
+  border: 0;
+  padding: 0.25rem 0.5rem;
+  color: var(--accent);
+  background: transparent;
+  font-size: 2rem;
+  line-height: 1;
+  cursor: pointer;
 }
 
 .cart-modal::backdrop {
@@ -2692,6 +2762,147 @@ footer {
 .cart-clear-button:focus-visible {
   color: #17130b !important;
   background: var(--accent) !important;
+}
+
+.customer-chat-launcher {
+  position: fixed;
+  z-index: 25;
+  right: 1.25rem;
+  bottom: 1.25rem;
+  padding: 0.65rem 1rem;
+  font-size: 0.82rem;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+
+.customer-chat-modal {
+  position: fixed;
+  inset: auto 1.25rem 5.5rem auto;
+  width: min(420px, calc(100vw - 2rem));
+  max-width: none;
+  max-height: min(76dvh, 620px);
+  margin: 0;
+  border: 1px solid rgba(211, 179, 106, 0.4);
+  border-radius: 12px;
+  padding: 0;
+  color: var(--ink);
+  background: #14120e;
+}
+
+.customer-chat-modal::backdrop {
+  background: rgba(0, 0, 0, 0.65);
+}
+
+.customer-chat-content {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  max-height: min(76dvh, 620px);
+  padding: 1.25rem;
+}
+
+.customer-chat-content h2 {
+  margin: 0 2.5rem 0.5rem 0;
+  color: var(--accent);
+  font-size: 1.4rem;
+}
+
+.customer-chat-status {
+  min-height: 1.4rem;
+  margin: 0 0 0.5rem;
+  color: var(--muted);
+  font: 0.82rem/1.4 var(--sans);
+}
+
+.customer-chat-close {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  border: 0;
+  padding: 0.3rem 0.65rem;
+  color: var(--accent) !important;
+  background: transparent !important;
+  font-size: 1.5rem;
+}
+
+.customer-chat-messages {
+  display: grid;
+  align-content: start;
+  flex: 1;
+  gap: 0.5rem;
+  min-height: 150px;
+  max-height: 42dvh;
+  overflow: auto;
+  padding: 0.25rem;
+}
+
+.customer-chat-messages .chat-message {
+  max-width: 88%;
+  border: 1px solid #403723;
+  border-radius: 8px;
+  padding: 0.6rem 0.75rem;
+  color: var(--paper);
+  background: #100e0a;
+  overflow-wrap: anywhere;
+}
+
+.customer-chat-messages .chat-message--admin {
+  justify-self: start;
+  border-color: rgba(211, 179, 106, 0.5);
+  background: #282213;
+}
+
+.customer-chat-messages .chat-message--customer {
+  justify-self: end;
+}
+
+.customer-chat-messages .chat-message small {
+  display: block;
+  margin-top: 0.25rem;
+  color: var(--muted);
+  font: 0.72rem var(--sans);
+}
+
+.customer-chat-content form {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+  color: var(--muted);
+  font: 0.8rem var(--sans);
+}
+
+.customer-chat-content form[hidden] {
+  display: none !important;
+}
+
+.customer-chat-content textarea {
+  width: 100%;
+  min-height: 72px;
+  border: 1px solid #514936;
+  border-radius: 6px;
+  padding: 0.65rem;
+  color: var(--paper);
+  background: #100e0a;
+  font: 0.9rem/1.4 var(--sans);
+}
+
+.customer-chat-content form button,
+.customer-chat-content [data-chat-login] {
+  justify-self: end;
+  padding: 0.65rem 0.9rem;
+  font-size: 0.82rem;
+}
+
+@media (max-width: 768px) {
+  .customer-chat-launcher {
+    right: 0.8rem;
+    bottom: 5rem;
+  }
+
+  .customer-chat-modal {
+    right: 0.5rem;
+    bottom: 8.5rem;
+    width: calc(100vw - 1rem);
+  }
 }
 
 @media (max-width: 900px) {

@@ -9,7 +9,11 @@ const searchInput = document.getElementById('search-input');
 const searchForm = document.getElementById('search-form');
 const cartModal = document.getElementById('cart-modal');
 const cartItemsContainer = document.getElementById('cart-items');
-const catalogProducts = window.PERFUME_CATALOG;
+const productImageModal = document.getElementById('product-image-modal');
+const productImageModalContent = productImageModal.querySelector('.product-image-modal-content');
+const productImageModalCaption = productImageModal.querySelector('.product-image-modal-caption');
+let catalogProducts = window.PERFUME_CATALOG;
+let refreshFeaturedSlider = () => {};
 
 if (!Array.isArray(catalogProducts)) {
     throw new Error('No se pudo cargar el catálogo de perfumes.');
@@ -43,6 +47,10 @@ const normalizeCart = (items) => {
         if (!product || !Number.isFinite(product.price) || product.price < 0 ||
             !Number.isSafeInteger(quantity) || quantity <= 0) {
             console.error(`Se omitió un producto no disponible de la bolsa: ${item.name}`);
+            return;
+        }
+        if (Number.isSafeInteger(product.stock) && quantity > product.stock) {
+            console.error(`Se omitió un producto cuya cantidad supera el stock disponible: ${item.name}`);
             return;
         }
 
@@ -113,14 +121,23 @@ const renderCatalog = (query = '') => {
             if (hasPrice) {
                 card.dataset.price = String(product.price);
             }
+            if (Number.isSafeInteger(product.stock)) {
+                card.dataset.stock = String(product.stock);
+            }
 
             if (product.image) {
+                const imageTrigger = document.createElement('button');
+                imageTrigger.className = 'product-image-trigger';
+                imageTrigger.type = 'button';
+                imageTrigger.setAttribute('aria-label', `Ampliar imagen de ${product.name}`);
+
                 const image = document.createElement('img');
                 image.className = 'product-image';
                 image.src = product.image;
                 image.alt = product.name;
                 image.loading = 'lazy';
-                card.append(image);
+                imageTrigger.append(image);
+                card.append(imageTrigger);
             } else {
                 const imagePlaceholder = document.createElement('div');
                 imagePlaceholder.className = 'product-placeholder';
@@ -150,8 +167,9 @@ const renderCatalog = (query = '') => {
             const addButton = document.createElement('button');
             addButton.className = 'product-button';
             addButton.type = 'button';
-            addButton.textContent = hasPrice ? 'Añadir' : 'Próximamente';
-            addButton.disabled = !hasPrice;
+            const outOfStock = Number.isSafeInteger(product.stock) && product.stock <= 0;
+            addButton.textContent = !hasPrice ? 'Próximamente' : outOfStock ? 'Agotado' : 'Añadir';
+            addButton.disabled = !hasPrice || outOfStock;
             meta.append(addButton);
 
             card.append(meta);
@@ -162,21 +180,89 @@ const renderCatalog = (query = '') => {
     document.getElementById('catalog-no-results').hidden = matchedProducts > 0;
 };
 
+const loadStoreCatalog = async () => {
+    if (!supabaseClient) {
+        return;
+    }
+
+    const status = document.getElementById('catalog-sync-status');
+    const { data, error } = await supabaseClient
+        .from('store_products')
+        .select('name, category, description, image, price, stock')
+        .eq('active', true)
+        .order('name');
+
+    if (error) {
+        status.hidden = false;
+        status.textContent = 'No se pudo actualizar el catálogo. Se muestra la lista inicial; avisa a la tienda si el problema continúa.';
+        console.error('Error al cargar el catálogo de la tienda:', error);
+        return;
+    }
+
+    if (data.length === 0) {
+        status.hidden = false;
+        status.textContent = 'El catálogo se mostrará con los cambios guardados cuando el administrador lo inicialice.';
+        return;
+    }
+
+    catalogProducts = data.map((product) => ({
+        ...product,
+        price: product.price === null ? undefined : Number(product.price),
+        stock: Number(product.stock)
+    }));
+    renderCatalog(searchInput.value);
+    refreshFeaturedSlider();
+    cart = normalizeCart(cart);
+    updateBag();
+    status.hidden = true;
+};
+
+const loadStoreContent = async () => {
+    if (!supabaseClient) {
+        return;
+    }
+
+    const { data, error } = await supabaseClient
+        .from('store_content')
+        .select('key, value')
+        .in('key', ['hero_intro', 'manifesto_title', 'manifesto_text']);
+
+    if (error) {
+        const status = document.getElementById('store-content-status');
+        status.hidden = false;
+        status.textContent = 'No se pudo actualizar el contenido de la tienda.';
+        console.error('Error al cargar el contenido de la tienda:', error);
+        return;
+    }
+
+    data.forEach((entry) => {
+        document.querySelectorAll('[data-store-content]').forEach((target) => {
+            if (target.dataset.storeContent === entry.key) {
+                target.textContent = entry.value;
+            }
+        });
+    });
+};
+
 const featuredSlider = document.getElementById('featured-perfume-slider');
 if (featuredSlider && catalogProducts.length > 0) {
     const featuredCard = featuredSlider.querySelector('[data-featured-card]');
     const featuredImage = featuredSlider.querySelector('[data-featured-image]');
     const featuredName = featuredSlider.querySelector('[data-featured-name]');
     const featuredPrice = featuredSlider.querySelector('[data-featured-price]');
-    const featuredProducts = [...catalogProducts];
-
-    for (let index = featuredProducts.length - 1; index > 0; index--) {
-        const randomIndex = Math.floor(Math.random() * (index + 1));
-        [featuredProducts[index], featuredProducts[randomIndex]] = [featuredProducts[randomIndex], featuredProducts[index]];
-    }
-
+    let featuredProducts = [];
     let featuredIndex = 0;
+    const shuffleFeaturedProducts = () => {
+        featuredProducts = [...catalogProducts];
+        for (let index = featuredProducts.length - 1; index > 0; index--) {
+            const randomIndex = Math.floor(Math.random() * (index + 1));
+            [featuredProducts[index], featuredProducts[randomIndex]] = [featuredProducts[randomIndex], featuredProducts[index]];
+        }
+    };
     const showFeaturedProduct = (step = 0) => {
+        if (featuredProducts.length === 0) {
+            return;
+        }
         featuredIndex = (featuredIndex + step + featuredProducts.length) % featuredProducts.length;
         const product = featuredProducts[featuredIndex];
         featuredName.textContent = product.name;
@@ -196,14 +282,21 @@ if (featuredSlider && catalogProducts.length > 0) {
         }
     };
 
+    refreshFeaturedSlider = () => {
+        shuffleFeaturedProducts();
+        featuredIndex = 0;
+        featuredSlider.hidden = featuredProducts.length === 0;
+        showFeaturedProduct();
+    };
+
     featuredSlider.querySelector('[data-featured-previous]').addEventListener('click', () => {
         showFeaturedProduct(-1);
     });
     featuredSlider.querySelector('[data-featured-next]').addEventListener('click', () => {
         showFeaturedProduct(1);
     });
-    showFeaturedProduct();
-    window.setInterval(() => showFeaturedProduct(1), 3000);
+    refreshFeaturedSlider();
+    window.setInterval(() => showFeaturedProduct(1), 5000);
 }
 
 renderCatalog(searchInput.value);
@@ -237,6 +330,19 @@ const updateBag = () => {
         clearBagButton.hidden = cart.length === 0;
     }
 
+    document.querySelectorAll('.product-card').forEach((card) => {
+        const stock = Number(card.dataset.stock);
+        if (!Number.isSafeInteger(stock)) {
+            return;
+        }
+
+        const button = card.querySelector('.product-button');
+        const quantity = cart.find((item) => item.name === card.dataset.name)?.quantity || 0;
+        const unavailable = quantity >= stock;
+        button.disabled = unavailable;
+        button.textContent = unavailable ? 'Agotado' : 'Añadir';
+    });
+
     renderCart();
     localStorage.setItem(STORAGE_KEYS.cart, JSON.stringify(cart));
 };
@@ -254,6 +360,10 @@ const createCartActionButton = (item, action, label, text) => {
     button.dataset.productName = item.name;
     button.setAttribute('aria-label', `${label} ${item.name}`);
     button.textContent = text;
+    if (action === 'increase') {
+        const product = catalogProducts.find((catalogProduct) => catalogProduct.name === item.name);
+        button.disabled = Number.isSafeInteger(product?.stock) && item.quantity >= product.stock;
+    }
     return button;
 };
 
@@ -331,6 +441,16 @@ const renderCart = () => {
 };
 
 document.getElementById('coleccion').addEventListener('click', (event) => {
+    const imageTrigger = event.target.closest('.product-image-trigger');
+    if (imageTrigger) {
+        const image = imageTrigger.querySelector('.product-image');
+        productImageModalContent.src = image.src;
+        productImageModalContent.alt = image.alt;
+        productImageModalCaption.textContent = image.alt;
+        productImageModal.showModal();
+        return;
+    }
+
     const button = event.target.closest('.product-button');
 
     if (!button || button.disabled) {
@@ -339,6 +459,13 @@ document.getElementById('coleccion').addEventListener('click', (event) => {
 
     const card = button.closest('.product-card');
     const existingItem = cart.find((item) => item.name === card.dataset.name);
+    const stock = Number(card.dataset.stock);
+    if (Number.isSafeInteger(stock) && existingItem && existingItem.quantity >= stock) {
+        button.textContent = 'Agotado';
+        button.disabled = true;
+        return;
+    }
+
     if (existingItem) {
         existingItem.quantity += 1;
     } else {
@@ -355,9 +482,21 @@ document.getElementById('coleccion').addEventListener('click', (event) => {
     button.disabled = true;
 
     setTimeout(() => {
-        button.textContent = 'Añadir';
-        button.disabled = false;
+        const quantityInCart = cart.find((item) => item.name === card.dataset.name)?.quantity || 0;
+        const stockReached = Number.isSafeInteger(stock) && quantityInCart >= stock;
+        button.textContent = stockReached ? 'Agotado' : 'Añadir';
+        button.disabled = stockReached;
     }, 700);
+});
+
+productImageModal.querySelector('.product-image-modal-close').addEventListener('click', () => {
+    productImageModal.close();
+});
+
+productImageModal.addEventListener('click', (event) => {
+    if (event.target === productImageModal) {
+        productImageModal.close();
+    }
 });
 
 bagButton.addEventListener('click', () => {
@@ -388,6 +527,10 @@ cartItemsContainer.addEventListener('click', (event) => {
     }
 
     if (button.dataset.cartAction === 'increase') {
+        const product = catalogProducts.find((catalogProduct) => catalogProduct.name === item.name);
+        if (Number.isSafeInteger(product?.stock) && item.quantity >= product.stock) {
+            return;
+        }
         item.quantity += 1;
     } else if (button.dataset.cartAction === 'decrease') {
         item.quantity -= 1;
@@ -654,7 +797,178 @@ function cerrarMenu() {
     document.getElementById('menu-principal')?.classList.remove('activo');
 }
 
+const initializeCustomerChat = () => {
+    const launcher = document.querySelector('[data-open-chat]');
+    const modal = document.getElementById('customer-chat-modal');
+    const status = modal.querySelector('[data-chat-status]');
+    const messagesContainer = modal.querySelector('[data-chat-messages]');
+    const chatForm = modal.querySelector('[data-chat-form]');
+    const loginButton = modal.querySelector('[data-chat-login]');
+    let user = null;
+    let conversation = null;
+    let channel = null;
+
+    const loadMessages = async () => {
+        if (!conversation) {
+            return;
+        }
+
+        const { data, error } = await supabaseClient
+            .from('store_messages')
+            .select('id, sender_id, body, created_at')
+            .eq('conversation_id', conversation.id)
+            .order('created_at');
+
+        if (error) {
+            status.textContent = 'No se pudieron cargar los mensajes. Inténtalo de nuevo más tarde.';
+            console.error('Error al cargar los mensajes del cliente:', error);
+            return;
+        }
+
+        messagesContainer.replaceChildren();
+        data.forEach((message) => {
+            const item = document.createElement('article');
+            item.className = `chat-message ${message.sender_id === user.id ? 'chat-message--customer' : 'chat-message--admin'}`;
+            const body = document.createElement('div');
+            body.textContent = message.body;
+            const sender = document.createElement('small');
+            sender.textContent = message.sender_id === user.id ? 'Tú' : 'Tienda';
+            item.append(body, sender);
+            messagesContainer.append(item);
+        });
+        messagesContainer.scrollTop = messagesContainer.scrollHeight;
+    };
+
+    const startConversation = async (currentUser) => {
+        const { data: existing, error: lookupError } = await supabaseClient
+            .from('store_conversations')
+            .select('id')
+            .eq('customer_id', currentUser.id)
+            .maybeSingle();
+
+        if (lookupError) {
+            status.textContent = 'No se pudo abrir la conversación.';
+            console.error('Error al buscar conversación:', lookupError);
+            return;
+        }
+
+        if (existing) {
+            conversation = existing;
+        } else {
+            const { data: created, error: createError } = await supabaseClient
+                .from('store_conversations')
+                .insert({ customer_id: currentUser.id })
+                .select('id')
+                .single();
+
+            if (createError) {
+                status.textContent = 'No se pudo iniciar el chat. Inténtalo de nuevo más tarde.';
+                console.error('Error al crear conversación:', createError);
+                return;
+            }
+            conversation = created;
+        }
+
+        status.textContent = '';
+        await loadMessages();
+        channel = supabaseClient
+            .channel(`customer-chat-${conversation.id}`)
+            .on('postgres_changes', {
+                event: 'INSERT',
+                schema: 'public',
+                table: 'store_messages',
+                filter: `conversation_id=eq.${conversation.id}`
+            }, loadMessages)
+            .subscribe((connectionStatus) => {
+                if (connectionStatus === 'CHANNEL_ERROR' || connectionStatus === 'TIMED_OUT') {
+                    status.textContent = 'La conexión en tiempo real se interrumpió. Recarga el chat para actualizarlo.';
+                }
+            });
+    };
+
+    launcher.addEventListener('click', async () => {
+        messagesContainer.replaceChildren();
+        chatForm.hidden = true;
+        loginButton.hidden = true;
+        conversation = null;
+
+        if (!supabaseClient) {
+            status.textContent = 'El chat no está disponible en este momento.';
+            modal.showModal();
+            return;
+        }
+
+        const { data, error } = await supabaseClient.auth.getSession();
+        if (error) {
+            status.textContent = 'No se pudo comprobar tu sesión.';
+            console.error('Error al comprobar sesión del chat:', error);
+            modal.showModal();
+            return;
+        }
+
+        if (!data.session) {
+            status.textContent = 'Inicia sesión para comenzar una conversación privada con la tienda.';
+            loginButton.hidden = false;
+            modal.showModal();
+            return;
+        }
+
+        user = data.session.user;
+        chatForm.hidden = false;
+        status.textContent = 'Cargando conversación…';
+        modal.showModal();
+        await startConversation(user);
+    });
+
+    loginButton.addEventListener('click', () => {
+        modal.close();
+        mostrarModalLogin();
+    });
+
+    modal.querySelector('[data-close-chat]').addEventListener('click', () => modal.close());
+    modal.addEventListener('click', (event) => {
+        if (event.target === modal) {
+            modal.close();
+        }
+    });
+    modal.addEventListener('close', () => {
+        if (channel) {
+            supabaseClient.removeChannel(channel);
+            channel = null;
+        }
+    });
+
+    chatForm.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const body = chatForm.elements.message.value.trim();
+        if (!body || !user || !conversation) {
+            return;
+        }
+
+        const submitButton = chatForm.querySelector('[type="submit"]');
+        submitButton.disabled = true;
+        const { error } = await supabaseClient.from('store_messages').insert({
+            conversation_id: conversation.id,
+            sender_id: user.id,
+            body
+        });
+        submitButton.disabled = false;
+
+        if (error) {
+            status.textContent = 'No se pudo enviar el mensaje. Inténtalo de nuevo.';
+            console.error('Error al enviar mensaje del cliente:', error);
+            return;
+        }
+
+        chatForm.reset();
+        await loadMessages();
+    });
+};
+
 document.addEventListener('DOMContentLoaded', () => {
     comprobarSesion();
     updateBag();
+    loadStoreCatalog();
+    loadStoreContent();
+    initializeCustomerChat();
 });
