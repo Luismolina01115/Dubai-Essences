@@ -202,23 +202,39 @@ const loadProducts = async () => {
         catalogChanged = true;
     }
 
-    const rayhaanKiss = data.find((product) => product.id === 'Rayhaan Kiss');
-    if (rayhaanKiss && rayhaanKiss.category !== 'mujer') {
-        const { error: categoryError } = await adminClient
-            .from('store_products')
-            .update({ category: 'mujer', updated_at: new Date().toISOString() })
-            .eq('id', rayhaanKiss.id);
+    const catalogById = new Map(window.PERFUME_CATALOG.map((product) => [product.name, product]));
+    const updatesById = new Map();
+    data.forEach((product) => {
+        const catalogProduct = catalogById.get(product.id);
+        const updates = {};
+        if (catalogProduct?.image && !product.image) {
+            updates.image = catalogProduct.image;
+        }
+        if (product.id === 'Rayhaan Kiss' && product.category !== 'mujer') {
+            updates.category = 'mujer';
+        }
+        if (Object.keys(updates).length > 0) {
+            updates.updated_at = new Date().toISOString();
+            updatesById.set(product.id, updates);
+        }
+    });
 
-        if (categoryError) {
-            setStatus(dashboardStatus, 'No se pudo mover Rayhaan Kiss a la categoría de mujer.', true);
-            console.error('Error al actualizar la categoría de Rayhaan Kiss:', categoryError);
+    for (const [id, updates] of updatesById) {
+        const { error: updateError } = await adminClient
+            .from('store_products')
+            .update(updates)
+            .eq('id', id);
+
+        if (updateError) {
+            setStatus(dashboardStatus, `No se pudieron sincronizar los datos de ${id}.`, true);
+            console.error(`Error al sincronizar ${id}:`, updateError);
             return;
         }
         catalogChanged = true;
     }
 
     if (catalogChanged) {
-        setStatus(dashboardStatus, `Catálogo actualizado: ${missingProducts.length} perfumes nuevos y Rayhaan Kiss en mujer.`);
+        setStatus(dashboardStatus, `Catálogo actualizado: ${missingProducts.length} perfumes nuevos, imágenes sincronizadas y Rayhaan Kiss en mujer.`);
         return loadProducts();
     }
 
