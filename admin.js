@@ -127,7 +127,12 @@ const renderProducts = () => {
         const price = product.price === null
             ? 'Precio pendiente'
             : new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(product.price);
-        details.textContent = `${product.category} · ${price} · ${product.stock} unidades${product.active ? '' : ' · Oculto'}`;
+        const categories = Array.isArray(product.categories) && product.categories.length > 0
+            ? product.categories
+            : product.category === 'unisex'
+                ? ['hombre', 'mujer']
+                : [product.category];
+        details.textContent = `${categories.join(' + ')} · ${price} · ${product.stock} unidades${product.active ? '' : ' · Oculto'}`;
         button.append(name, details);
         productList.append(button);
     });
@@ -138,13 +143,16 @@ const resetProductForm = () => {
     productForm.elements.id.value = '';
     productForm.elements.stock.value = '0';
     productForm.elements.active.checked = true;
+    productForm.querySelectorAll('[name="categories"]').forEach((checkbox) => {
+        checkbox.checked = false;
+    });
     document.querySelector('[data-product-form-title]').textContent = 'Nuevo perfume';
 };
 
 const loadProducts = async () => {
     const { data, error } = await adminClient
         .from('store_products')
-        .select('id, name, category, description, image, price, stock, active')
+        .select('id, name, category, categories, description, image, price, stock, active')
         .order('category')
         .order('name');
 
@@ -159,6 +167,7 @@ const loadProducts = async () => {
             id: product.name,
             name: product.name,
             category: product.category,
+            categories: Array.isArray(product.categories) ? product.categories : [product.category],
             description: product.description,
             image: product.image || null,
             price: Number.isFinite(product.price) ? product.price : null,
@@ -184,6 +193,7 @@ const loadProducts = async () => {
             id: product.name,
             name: product.name,
             category: product.category,
+            categories: Array.isArray(product.categories) ? product.categories : [product.category],
             description: product.description,
             image: product.image || null,
             price: Number.isFinite(product.price) ? product.price : null,
@@ -240,6 +250,11 @@ const loadProducts = async () => {
 
     products = data.map((product) => ({
         ...product,
+        categories: Array.isArray(product.categories) && product.categories.length > 0
+            ? product.categories
+            : product.category === 'unisex'
+                ? ['hombre', 'mujer']
+                : [product.category],
         price: product.price === null ? null : Number(product.price)
     }));
     renderProducts();
@@ -259,7 +274,14 @@ productList.addEventListener('click', (event) => {
 
     productForm.elements.id.value = product.id;
     productForm.elements.name.value = product.name;
-    productForm.elements.category.value = product.category;
+    productForm.querySelectorAll('[name="categories"]').forEach((checkbox) => {
+        const categories = Array.isArray(product.categories) && product.categories.length > 0
+            ? product.categories
+            : product.category === 'unisex'
+                ? ['hombre', 'mujer']
+                : [product.category];
+        checkbox.checked = categories.includes(checkbox.value);
+    });
     productForm.elements.description.value = product.description;
     productForm.elements.image.value = product.image || '';
     productForm.elements.price.value = product.price ?? '';
@@ -282,17 +304,19 @@ productForm.addEventListener('submit', async (event) => {
     const name = formData.get('name').toString().trim();
     const priceValue = formData.get('price').toString().trim();
     const stock = Number(formData.get('stock'));
+    const categories = formData.getAll('categories').map((category) => category.toString());
 
-    if (!name || !Number.isSafeInteger(stock) || stock < 0 ||
+    if (!name || categories.length === 0 || !Number.isSafeInteger(stock) || stock < 0 ||
         (priceValue && (!Number.isFinite(Number(priceValue)) || Number(priceValue) < 0))) {
-        setStatus(dashboardStatus, 'Revisa el nombre, precio y unidades del producto.', true);
+        setStatus(dashboardStatus, 'Revisa el nombre, las categorías, el precio y las unidades del producto.', true);
         return;
     }
 
     const row = {
         id: formData.get('id').toString() || name,
         name,
-        category: formData.get('category').toString(),
+        category: categories.length === 2 ? 'hombre' : categories[0],
+        categories,
         description: formData.get('description').toString().trim(),
         image: formData.get('image').toString().trim() || null,
         price: priceValue ? Number(priceValue) : null,

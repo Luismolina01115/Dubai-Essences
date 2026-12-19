@@ -86,8 +86,16 @@ const normalizeSearchText = (value) => value
 
 const categorySearchTerms = {
     hombre: 'perfumes para hombre masculino',
-    mujer: 'perfumes para mujer femenino',
-    unisex: 'perfumes unisex'
+    mujer: 'perfumes para mujer femenino'
+};
+
+const productCategories = (product) => {
+    if (Array.isArray(product.categories) && product.categories.length > 0) {
+        return product.categories;
+    }
+    return product.category === 'unisex'
+        ? ['hombre', 'mujer']
+        : [product.category];
 };
 
 const renderCatalog = (query = '') => {
@@ -96,7 +104,7 @@ const renderCatalog = (query = '') => {
 
     document.querySelectorAll('[data-catalog-category]').forEach((section) => {
         const category = section.dataset.catalogCategory;
-        const categoryProducts = catalogProducts.filter((product) => product.category === category);
+        const categoryProducts = catalogProducts.filter((product) => productCategories(product).includes(category));
         const products = normalizedQuery
             ? categoryProducts.filter((product) => normalizeSearchText(
                 `${product.name} ${product.description} ${categorySearchTerms[category] || category}`
@@ -188,7 +196,7 @@ const loadStoreCatalog = async () => {
     const status = document.getElementById('catalog-sync-status');
     const { data, error } = await supabaseClient
         .from('store_products')
-        .select('name, category, description, image, price, stock')
+        .select('name, category, categories, description, image, price, stock')
         .eq('active', true)
         .order('name');
 
@@ -269,7 +277,7 @@ if (featuredSlider && catalogProducts.length > 0) {
         featuredPrice.textContent = Number.isFinite(product.price)
             ? new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(product.price)
             : 'Precio próximamente';
-        featuredCard.href = `#coleccion-${product.category}`;
+        featuredCard.href = `#coleccion-${productCategories(product)[0] || 'hombre'}`;
         featuredImage.replaceChildren();
 
         if (product.image) {

@@ -76,4 +76,10 @@ window.PERFUME_CATALOG = [
     { category: 'unisex', name: 'Cherry Incense', description: 'Ahumado, dulce, único y muy especial.', image: 'images/perfumes/unisex/cherry-incense.jpg', price: 39.95 },
     { category: 'unisex', name: 'Brandy Baraccat Gift Set', description: 'Set de regalo lujoso, perfecto para obsequiar.', image: 'images/perfumes/unisex/brandy-baraccat-gift-set.jpg', price: 54.95 },
     { category: 'unisex', name: 'Al Haramain Aqua Dubai Gift Set', description: 'Set de regalo fresco, luminoso y elegante.', image: 'images/perfumes/unisex/al-haramain-aqua-dubai-gift-set.jpg', price: 89.95 }
-];
+].map((product) => product.category === 'unisex'
+    ? {
+        ...product,
+        category: 'hombre',
+        categories: ['hombre', 'mujer']
+    }
+    : product);

@@ -67,11 +67,15 @@
                             <input name="name" maxlength="120" required>
                         </label>
                         <label>Categoría
-                            <select name="category" required>
-                                <option value="hombre">Hombre</option>
-                                <option value="mujer">Mujer</option>
-                                <option value="unisex">Unisex</option>
-                            </select>
+                            <span>Selecciona una o ambas categorías:</span>
+                            <label class="checkbox-label">
+                                <input type="checkbox" name="categories" value="hombre">
+                                Hombre
+                            </label>
+                            <label class="checkbox-label">
+                                <input type="checkbox" name="categories" value="mujer">
+                                Mujer
+                            </label>
                         </label>
                         <label>Descripción
                             <textarea name="description" rows="3" maxlength="1000" required></textarea>
