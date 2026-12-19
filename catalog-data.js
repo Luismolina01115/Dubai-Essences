@@ -106,19 +106,22 @@ window.PERFUME_CATALOG = [
         'Ispiration': 49.95,
         'Ameerat Al Arab Prive': 34.95,
         'Ana Abiyedh Coral': 34.95,
-        'Khamrah Qahwa': 48.95
+        'Ateeq Nusuk': 51.95,
+        'Khamrah Qahwa': 48.95,
+        'Khamrah Mira': 59.95,
+        'Khamrah Normal': 59.95
     };
 
-    const female = new Set([
+    const women = new Set([
         'Yara Tous', 'Yara Rosa', 'Yara Moi', 'Yara Elixir', 'Fakhar Woman',
         'Victoria', 'My Love', 'Lily Of Valencia', 'Baraccat Red',
         'Marshmallow Blush', 'Qissa Pink', 'Eshal Vanilla', 'Banana Bliss',
         'Pear Potion', 'Hawas Diva', 'CDN Milestone', 'Angham', 'Vulcan Baie',
         'Jasmere', 'Veneno Scarlet', 'Forbidden', 'Yara Candy Gift Set',
         'Yara Tous Gift Set', 'Yum Yum', 'Island Bliss', 'Bon Bon',
-        'Rayhaan Pacific Aura', 'Yum Yum', 'Island Bliss', 'Nebras Elixir',
+        'Nebras Elixir',
         'Afeef', 'Eclaire', 'Eclaire Pistachio', 'Odyssey Chocolate Dubai',
-        'CDN Untold', 'Odyssey Go Mango', 'Musamam White',
+        'CDN Untold', 'Odyssey Go Mango',
         'Ameerat Al Arab Prive', 'Petra', 'Ana Abiyedh Coral',
         'Khamrah Mira', 'Khamrah Qahwa', 'Khamrah Normal'
     ]);
@@ -135,13 +138,15 @@ window.PERFUME_CATALOG = [
         'Rayhaan Kiss', 'Bahiya Ruby', 'Bahiya Garnet', 'Eau Brun',
         'Rayhaan Aquatica', 'Madera De Oro', 'Liquid Brun', 'Radio Vintage',
         'Veneno Bianco', 'Veneno Negro', 'Vulcan Feu',
-        'Odyssey Mandarin Sky', 'Odyssey Limoni', 'Ispiration'
+        'Odyssey Mandarin Sky', 'Odyssey Limoni', 'Ispiration',
+        'Rayhaan Pacific Aura', 'Musamam White', 'Ateeq Nusuk',
+        'Momentó', 'Momentó Liquid Gold', 'Freeze', 'Freeze In Flames'
     ]);
 
     let categories;
     if (both.has(product.name)) {
         categories = ['hombre', 'mujer'];
-    } else if (female.has(product.name)) {
+    } else if (women.has(product.name)) {
         categories = ['mujer'];
     } else if (male.has(product.name)) {
         categories = ['hombre'];
