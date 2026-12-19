@@ -257,6 +257,26 @@ button:focus-visible {
     text-align: left;
 }
 
+.admin-product-entry {
+    display: flex;
+    align-items: stretch;
+    gap: 0.5rem;
+}
+
+.admin-product-item {
+    flex: 1;
+}
+
+.admin-product-delete {
+    border-color: #8d463b;
+    color: var(--admin-text);
+    background: #48241e;
+}
+
+.admin-product-delete:hover {
+    background: #673027;
+}
+
 .admin-product-item:hover,
 .conversation-button:hover,
 .conversation-button[aria-current="true"] {

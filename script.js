@@ -198,6 +198,7 @@ const loadStoreCatalog = async () => {
         .from('store_products')
         .select('name, category, categories, description, image, price, stock')
         .eq('active', true)
+        .eq('deleted', false)
         .order('name');
 
     if (error) {

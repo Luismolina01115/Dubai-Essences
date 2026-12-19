@@ -171,7 +171,10 @@ const renderProducts = () => {
         return;
     }
 
-    products.forEach((product) => {
+    products.filter((product) => !product.deleted).forEach((product) => {
+        const entry = document.createElement('div');
+        entry.className = 'admin-product-entry';
+
         const button = document.createElement('button');
         button.className = 'admin-product-item';
         button.type = 'button';
@@ -190,7 +193,16 @@ const renderProducts = () => {
                 : [product.category];
         details.textContent = `${categories.join(' + ')} · ${price} · ${product.stock} unidades${product.active ? '' : ' · Oculto'}`;
         button.append(name, details);
-        productList.append(button);
+
+        const deleteButton = document.createElement('button');
+        deleteButton.className = 'admin-product-delete';
+        deleteButton.type = 'button';
+        deleteButton.dataset.deleteProductId = product.id;
+        deleteButton.textContent = 'Eliminar';
+        deleteButton.setAttribute('aria-label', `Eliminar ${product.name}`);
+
+        entry.append(button, deleteButton);
+        productList.append(entry);
     });
 };
 
@@ -209,7 +221,7 @@ const resetProductForm = () => {
 const loadProducts = async () => {
     const { data, error } = await adminClient
         .from('store_products')
-        .select('id, name, category, categories, description, image, price, stock, active')
+        .select('id, name, category, categories, description, image, price, stock, active, deleted')
         .order('category')
         .order('name');
 
@@ -231,7 +243,8 @@ const loadProducts = async () => {
             image: product.image || null,
             price: Number.isFinite(product.price) ? product.price : null,
             stock: 0,
-            active: true
+            active: true,
+            deleted: false
         }));
         const { error: seedError } = await adminClient.from('store_products').insert(initialProducts);
 
@@ -259,7 +272,8 @@ const loadProducts = async () => {
             image: product.image || null,
             price: Number.isFinite(product.price) ? product.price : null,
             stock: 0,
-            active: true
+            active: true,
+            deleted: false
         }));
     let catalogChanged = false;
 
@@ -333,7 +347,72 @@ const loadProducts = async () => {
     renderProducts();
 };
 
+const deleteProduct = async (productId) => {
+    const product = products.find((item) => item.id === productId);
+    if (!product) {
+        setStatus(dashboardStatus, 'No se encontró el perfume que quieres eliminar.', true);
+        return;
+    }
+
+    const confirmed = window.confirm(
+        `¿Eliminar "${product.name}" de la tienda? Se conservará su registro, pero dejará de mostrarse.`
+    );
+    if (!confirmed) {
+        return;
+    }
+
+    const { data, error } = await adminClient
+        .from('store_products')
+        .update({
+            active: false,
+            deleted: true,
+            image: null,
+            updated_at: new Date().toISOString()
+        })
+        .eq('id', productId)
+        .select('id')
+        .maybeSingle();
+
+    if (error) {
+        setStatus(dashboardStatus, `No se pudo eliminar ${product.name}.`, true);
+        console.error(`Error al eliminar ${product.name}:`, error);
+        return;
+    }
+    if (!data) {
+        setStatus(dashboardStatus, `No se encontró ${product.name} en la base de datos.`, true);
+        return;
+    }
+
+    products = products.map((item) => item.id === productId
+        ? { ...item, active: false, deleted: true, image: null }
+        : item);
+    if (productForm.elements.id.value === productId) {
+        resetProductForm();
+    }
+
+    let message = `${product.name} eliminado de la tienda.`;
+    const imagePath = getProductImagePath(product.image);
+    if (imagePath) {
+        const { error: imageError } = await adminClient.storage
+            .from(productImageBucket)
+            .remove([imagePath]);
+        if (imageError) {
+            message += ' No se pudo eliminar su imagen almacenada.';
+            console.error(`Error al eliminar la imagen de ${product.name}:`, imageError);
+        }
+    }
+
+    setStatus(dashboardStatus, message);
+    renderProducts();
+};
+
 productList.addEventListener('click', (event) => {
+    const deleteButton = event.target.closest('[data-delete-product-id]');
+    if (deleteButton) {
+        deleteProduct(deleteButton.dataset.deleteProductId);
+        return;
+    }
+
     const button = event.target.closest('[data-product-id]');
     if (!button) {
         return;
@@ -435,6 +514,7 @@ productForm.addEventListener('submit', async (event) => {
         price: priceValue ? Number(priceValue) : null,
         stock,
         active: productForm.elements.active.checked,
+        deleted: false,
         updated_at: new Date().toISOString()
     };
     const { error } = await adminClient.from('store_products').upsert(row);
