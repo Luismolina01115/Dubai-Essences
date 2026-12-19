@@ -15,7 +15,18 @@ const conversationList = document.querySelector('[data-conversation-list]');
 const adminMessages = document.querySelector('[data-admin-messages]');
 const adminChatForm = document.querySelector('[data-admin-chat-form]');
 const ordersList = document.querySelector('[data-orders-list]');
+const imageFileInput = productForm.querySelector('[name="image-file"]');
+const imageUrlInput = productForm.elements.image;
+const imagePreviewWrap = productForm.querySelector('[data-image-preview-wrap]');
+const imagePreview = productForm.querySelector('[data-image-preview]');
 const contentKeys = ['hero_intro', 'manifesto_title', 'manifesto_text'];
+const productImageBucket = 'product-images';
+const maxProductImageSize = 5 * 1024 * 1024;
+const productImageExtensions = {
+    'image/jpeg': 'jpg',
+    'image/png': 'png',
+    'image/webp': 'webp'
+};
 
 let currentAdmin = null;
 let authenticatedUser = null;
@@ -23,11 +34,56 @@ let currentConversation = null;
 let messageChannel = null;
 let conversationChannel = null;
 let products = [];
+let previewObjectUrl = null;
 
 const setStatus = (element, message, isError = false) => {
     element.textContent = message;
     element.dataset.error = String(isError);
 };
+
+const showImagePreview = (source) => {
+    if (previewObjectUrl && previewObjectUrl !== source) {
+        URL.revokeObjectURL(previewObjectUrl);
+    }
+
+    previewObjectUrl = source && source.startsWith('blob:') ? source : null;
+    imagePreviewWrap.hidden = !source;
+    if (source) {
+        imagePreview.src = source;
+    } else {
+        imagePreview.removeAttribute('src');
+    }
+};
+
+const getProductImagePath = (imageUrl) => {
+    if (!window.SUPABASE_CONFIG?.url) {
+        return null;
+    }
+
+    const publicUrlPrefix = `${window.SUPABASE_CONFIG.url}/storage/v1/object/public/${productImageBucket}/`;
+    if (typeof imageUrl !== 'string' || !imageUrl.startsWith(publicUrlPrefix)) {
+        return null;
+    }
+
+    const path = imageUrl.slice(publicUrlPrefix.length).split('?')[0];
+    return path.startsWith('products/') ? path : null;
+};
+
+imageFileInput.addEventListener('change', () => {
+    const file = imageFileInput.files[0];
+    if (!file) {
+        showImagePreview(imageUrlInput.value.trim());
+        return;
+    }
+
+    previewObjectUrl = URL.createObjectURL(file);
+    showImagePreview(previewObjectUrl);
+});
+
+imageUrlInput.addEventListener('input', () => {
+    imageFileInput.value = '';
+    showImagePreview(imageUrlInput.value.trim());
+});
 
 const showLogin = (message = '', isError = false) => {
     loginPanel.hidden = false;
@@ -140,6 +196,7 @@ const renderProducts = () => {
 
 const resetProductForm = () => {
     productForm.reset();
+    showImagePreview('');
     productForm.elements.id.value = '';
     productForm.elements.stock.value = '0';
     productForm.elements.active.checked = true;
@@ -166,7 +223,9 @@ const loadProducts = async () => {
         const initialProducts = window.PERFUME_CATALOG.map((product) => ({
             id: product.name,
             name: product.name,
-            category: product.category,
+            category: Array.isArray(product.categories) && product.categories.length === 2
+                ? 'hombre/mujer'
+                : product.category,
             categories: Array.isArray(product.categories) ? product.categories : [product.category],
             description: product.description,
             image: product.image || null,
@@ -192,7 +251,9 @@ const loadProducts = async () => {
         .map((product) => ({
             id: product.name,
             name: product.name,
-            category: product.category,
+            category: Array.isArray(product.categories) && product.categories.length === 2
+                ? 'hombre/mujer'
+                : product.category,
             categories: Array.isArray(product.categories) ? product.categories : [product.category],
             description: product.description,
             image: product.image || null,
@@ -296,6 +357,8 @@ productList.addEventListener('click', (event) => {
     });
     productForm.elements.description.value = product.description;
     productForm.elements.image.value = product.image || '';
+    imageFileInput.value = '';
+    showImagePreview(product.image || '');
     productForm.elements.price.value = product.price ?? '';
     productForm.elements.stock.value = product.stock;
     productForm.elements.active.checked = product.active;
@@ -317,6 +380,7 @@ productForm.addEventListener('submit', async (event) => {
     const priceValue = formData.get('price').toString().trim();
     const stock = Number(formData.get('stock'));
     const categories = formData.getAll('categories').map((category) => category.toString());
+    const imageFile = imageFileInput.files[0];
 
     if (!name || categories.length === 0 || !Number.isSafeInteger(stock) || stock < 0 ||
         (priceValue && (!Number.isFinite(Number(priceValue)) || Number(priceValue) < 0))) {
@@ -324,31 +388,89 @@ productForm.addEventListener('submit', async (event) => {
         return;
     }
 
+    if (imageFile && (!productImageExtensions[imageFile.type] || imageFile.size > maxProductImageSize)) {
+        setStatus(dashboardStatus, 'La imagen debe ser JPG, PNG o WebP y no superar los 5 MB.', true);
+        return;
+    }
+
+    const productId = formData.get('id').toString() || name;
+    const existingProduct = products.find((product) => product.id === productId);
+    let image = imageUrlInput.value.trim() || null;
+    let uploadedImagePath = null;
+    const submitButton = productForm.querySelector('[type="submit"]');
+    submitButton.disabled = true;
+
+    if (imageFile) {
+        const safeName = name.normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, '-')
+            .replace(/^-|-$/g, '') || 'perfume';
+        uploadedImagePath = `products/${safeName}-${Date.now()}.${productImageExtensions[imageFile.type]}`;
+        const { error: uploadError } = await adminClient.storage
+            .from(productImageBucket)
+            .upload(uploadedImagePath, imageFile, {
+                cacheControl: '3600',
+                contentType: imageFile.type,
+                upsert: false
+            });
+
+        if (uploadError) {
+            submitButton.disabled = false;
+            setStatus(dashboardStatus, 'No se pudo subir la imagen. Comprueba la migración y los permisos de Storage.', true);
+            console.error('Error al subir la imagen del producto:', uploadError);
+            return;
+        }
+
+        image = adminClient.storage.from(productImageBucket).getPublicUrl(uploadedImagePath).data.publicUrl;
+    }
+
     const row = {
-        id: formData.get('id').toString() || name,
+        id: productId,
         name,
-        category: categories.length === 2 ? 'hombre' : categories[0],
+        category: categories.length === 2 ? 'hombre/mujer' : categories[0],
         categories,
         description: formData.get('description').toString().trim(),
-        image: formData.get('image').toString().trim() || null,
+        image,
         price: priceValue ? Number(priceValue) : null,
         stock,
         active: productForm.elements.active.checked,
         updated_at: new Date().toISOString()
     };
-    const submitButton = productForm.querySelector('[type="submit"]');
-    submitButton.disabled = true;
-
     const { error } = await adminClient.from('store_products').upsert(row);
     submitButton.disabled = false;
 
     if (error) {
-        setStatus(dashboardStatus, 'No se pudo guardar el producto. Comprueba si el nombre ya está en uso.', true);
+        if (uploadedImagePath) {
+            const { error: cleanupError } = await adminClient.storage
+                .from(productImageBucket)
+                .remove([uploadedImagePath]);
+            if (cleanupError) {
+                setStatus(dashboardStatus, 'No se pudo guardar el producto y tampoco limpiar la imagen subida.', true);
+                console.error('No se pudo limpiar la imagen subida tras fallar el guardado:', cleanupError);
+            } else {
+                setStatus(dashboardStatus, 'No se pudo guardar el producto. Comprueba si el nombre ya está en uso.', true);
+            }
+        } else {
+            setStatus(dashboardStatus, 'No se pudo guardar el producto. Comprueba si el nombre ya está en uso.', true);
+        }
         console.error('Error al guardar producto:', error);
         return;
     }
 
-    setStatus(dashboardStatus, 'Producto guardado.');
+    const previousImagePath = getProductImagePath(existingProduct?.image);
+    let saveMessage = 'Producto guardado.';
+    if (previousImagePath && previousImagePath !== uploadedImagePath && image !== existingProduct.image) {
+        const { error: removeError } = await adminClient.storage
+            .from(productImageBucket)
+            .remove([previousImagePath]);
+        if (removeError) {
+            saveMessage = 'Producto guardado, pero no se pudo eliminar la imagen anterior.';
+            console.error('No se pudo eliminar la imagen anterior del producto:', removeError);
+        }
+    }
+
+    setStatus(dashboardStatus, saveMessage);
     resetProductForm();
     await loadProducts();
 });

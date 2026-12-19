@@ -156,7 +156,7 @@ window.PERFUME_CATALOG = [
 
     return {
         ...product,
-        category: categories.length === 2 ? 'hombre' : categories[0],
+        category: categories.length === 2 ? 'hombre/mujer' : categories[0],
         categories,
         price: prices[product.name] ?? product.price
     };

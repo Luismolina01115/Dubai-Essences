@@ -1,6 +1,9 @@
 alter table public.store_products
     add column if not exists categories text[];
 
+alter table public.store_products
+    drop constraint if exists store_products_category_check;
+
 update public.store_products
 set categories = case
         when name in (
@@ -29,6 +32,14 @@ set categories = case
     end,
     category = case
         when name in (
+            'Rayhaan Kiss', 'Bahiya Ruby', 'Bahiya Garnet', 'Eau Brun',
+            'Rayhaan Aquatica', 'Rayhaan Pacific Aura', 'Madera De Oro',
+            'Liquid Brun', 'Radio Vintage', 'Veneno Bianco', 'Veneno Negro',
+            'Vulcan Feu', 'Odyssey Mandarin Sky', 'Odyssey Limoni',
+            'Ispiration', 'Musamam White', 'Ateeq Nusuk', 'Momentó',
+            'Momentó Liquid Gold', 'Freeze', 'Freeze In Flames'
+        ) then 'hombre/mujer'
+        when name in (
             'Yara Tous', 'Yara Rosa', 'Yara Moi', 'Yara Elixir', 'Fakhar Woman',
             'Victoria', 'My Love', 'Lily Of Valencia', 'Baraccat Red',
             'Marshmallow Blush', 'Qissa Pink', 'Eshal Vanilla', 'Banana Bliss',
@@ -49,8 +60,5 @@ alter table public.store_products
     alter column categories set default array[]::text[];
 
 alter table public.store_products
-    drop constraint if exists store_products_category_check;
-
-alter table public.store_products
     add constraint store_products_category_check
-    check (category in ('hombre', 'mujer'));
+    check (category in ('hombre', 'mujer', 'hombre/mujer'));

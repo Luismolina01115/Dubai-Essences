@@ -54,7 +54,7 @@
                 <div class="panel-heading">
                     <div>
                         <h2>Productos y stock</h2>
-                        <p>Edita nombre, categoría, descripción, precio, disponibilidad e imagen (ruta o URL).</p>
+                        <p>Edita nombre, categoría, descripción, precio, disponibilidad e imagen.</p>
                     </div>
                     <button type="button" data-new-product>Nuevo perfume</button>
                 </div>
@@ -80,9 +80,14 @@
                         <label>Descripción
                             <textarea name="description" rows="3" maxlength="1000" required></textarea>
                         </label>
-                        <label>Imagen (ruta o URL)
+                        <label>Imagen (subir archivo o usar ruta/URL)
+                            <input name="image-file" type="file" accept="image/jpeg,image/png,image/webp">
+                            <span class="image-upload-help">JPG, PNG o WebP; máximo 5 MB.</span>
                             <input name="image" type="text" maxlength="500" placeholder="images/perfumes/...">
                         </label>
+                        <div class="product-image-preview" data-image-preview-wrap hidden>
+                            <img data-image-preview alt="Vista previa de la imagen del perfume">
+                        </div>
                         <div class="form-row">
                             <label>Precio (€)
                                 <input name="price" type="number" min="0" step="0.01">
