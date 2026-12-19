@@ -82,4 +82,77 @@ window.PERFUME_CATALOG = [
         category: 'hombre',
         categories: ['hombre', 'mujer']
     }
-    : product);
+    : product).map((product) => {
+    const prices = {
+        'Yara Tous': 34.95,
+        'Yara Rosa': 34.95,
+        'Yara Moi': 34.95,
+        'Yara Elixir': 34.95,
+        'Rayhaan Lion': 44.95,
+        'CDN Intense Man': 54.95,
+        'Ateeq Nusuk': 51.95,
+        'Momentó': 49.95,
+        'Momentó Liquid Gold': 49.95,
+        'Freeze': 49.95,
+        'Freeze In Flames': 49.95,
+        'Hawas Fire': 64.95,
+        'Hawas Ice': 59.95,
+        'Hawas Malibu': 59.95,
+        'Madera De Oro': 49.95,
+        'Liquid Brun': 49.95,
+        'Veneno Bianco': 59.95,
+        'Veneno Negro': 59.95,
+        'Vulcan Feu': 59.95,
+        'Ispiration': 49.95,
+        'Ameerat Al Arab Prive': 34.95,
+        'Ana Abiyedh Coral': 34.95,
+        'Khamrah Qahwa': 48.95
+    };
+
+    const female = new Set([
+        'Yara Tous', 'Yara Rosa', 'Yara Moi', 'Yara Elixir', 'Fakhar Woman',
+        'Victoria', 'My Love', 'Lily Of Valencia', 'Baraccat Red',
+        'Marshmallow Blush', 'Qissa Pink', 'Eshal Vanilla', 'Banana Bliss',
+        'Pear Potion', 'Hawas Diva', 'CDN Milestone', 'Angham', 'Vulcan Baie',
+        'Jasmere', 'Veneno Scarlet', 'Forbidden', 'Yara Candy Gift Set',
+        'Yara Tous Gift Set', 'Yum Yum', 'Island Bliss', 'Bon Bon',
+        'Rayhaan Pacific Aura', 'Yum Yum', 'Island Bliss', 'Nebras Elixir',
+        'Afeef', 'Eclaire', 'Eclaire Pistachio', 'Odyssey Chocolate Dubai',
+        'CDN Untold', 'Odyssey Go Mango', 'Musamam White',
+        'Ameerat Al Arab Prive', 'Petra', 'Ana Abiyedh Coral',
+        'Khamrah Mira', 'Khamrah Qahwa', 'Khamrah Normal'
+    ]);
+
+    const male = new Set([
+        'Rayhaan Crimson', 'Rayhaan Lion', 'CDN Intense Man', 'Ateeq Nusuk',
+        'Momentó', 'Momentó Liquid Gold', 'Freeze', 'Freeze In Flames',
+        'Hawas Fire', 'Hawas For Him Gift Set', 'Hawas Black', 'Yara Asad',
+        'Yara Bourbon', 'Thunder Elephant', 'Hawas Ice', 'Hawas Malibu',
+        'Ba Ha Mas'
+    ]);
+
+    const both = new Set([
+        'Rayhaan Kiss', 'Bahiya Ruby', 'Bahiya Garnet', 'Eau Brun',
+        'Rayhaan Aquatica', 'Madera De Oro', 'Liquid Brun', 'Radio Vintage',
+        'Veneno Bianco', 'Veneno Negro', 'Vulcan Feu',
+        'Odyssey Mandarin Sky', 'Odyssey Limoni', 'Ispiration'
+    ]);
+
+    let categories;
+    if (both.has(product.name)) {
+        categories = ['hombre', 'mujer'];
+    } else if (female.has(product.name)) {
+        categories = ['mujer'];
+    } else if (male.has(product.name)) {
+        categories = ['hombre'];
+    } else {
+        categories = Array.isArray(product.categories) ? product.categories : [product.category];
+    }
+
+    return {
+        ...product,
+        category: categories.length === 2 ? 'hombre' : categories[0],
+        categories,
+        price: prices[product.name] ?? product.price
+    };
+});

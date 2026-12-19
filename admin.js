@@ -220,8 +220,20 @@ const loadProducts = async () => {
         if (catalogProduct?.image && !product.image) {
             updates.image = catalogProduct.image;
         }
-        if (product.id === 'Rayhaan Kiss' && product.category !== 'mujer') {
-            updates.category = 'mujer';
+        if (catalogProduct?.category && product.category !== catalogProduct.category) {
+            updates.category = catalogProduct.category;
+        }
+        if (Array.isArray(catalogProduct?.categories)) {
+            const categoriesChanged = !Array.isArray(product.categories) ||
+                catalogProduct.categories.length !== product.categories.length ||
+                catalogProduct.categories.some((category) => !product.categories.includes(category));
+            if (categoriesChanged) {
+                updates.categories = catalogProduct.categories;
+            }
+        }
+        if (Number.isFinite(catalogProduct?.price) &&
+            Number(product.price) !== catalogProduct.price) {
+            updates.price = catalogProduct.price;
         }
         if (Object.keys(updates).length > 0) {
             updates.updated_at = new Date().toISOString();
@@ -244,7 +256,7 @@ const loadProducts = async () => {
     }
 
     if (catalogChanged) {
-        setStatus(dashboardStatus, `Catálogo actualizado: ${missingProducts.length} perfumes nuevos, imágenes sincronizadas y Rayhaan Kiss en mujer.`);
+        setStatus(dashboardStatus, `Catálogo actualizado: ${missingProducts.length} perfumes nuevos, categorías, precios e imágenes sincronizados.`);
         return loadProducts();
     }
 
