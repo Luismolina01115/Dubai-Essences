@@ -287,51 +287,8 @@ const loadProducts = async () => {
         catalogChanged = true;
     }
 
-    const catalogById = new Map(window.PERFUME_CATALOG.map((product) => [product.name, product]));
-    const updatesById = new Map();
-    data.forEach((product) => {
-        const catalogProduct = catalogById.get(product.id);
-        const updates = {};
-        if (catalogProduct?.image && !product.image) {
-            updates.image = catalogProduct.image;
-        }
-        if (catalogProduct?.category && product.category !== catalogProduct.category) {
-            updates.category = catalogProduct.category;
-        }
-        if (Array.isArray(catalogProduct?.categories)) {
-            const categoriesChanged = !Array.isArray(product.categories) ||
-                catalogProduct.categories.length !== product.categories.length ||
-                catalogProduct.categories.some((category) => !product.categories.includes(category));
-            if (categoriesChanged) {
-                updates.categories = catalogProduct.categories;
-            }
-        }
-        if (Number.isFinite(catalogProduct?.price) &&
-            Number(product.price) !== catalogProduct.price) {
-            updates.price = catalogProduct.price;
-        }
-        if (Object.keys(updates).length > 0) {
-            updates.updated_at = new Date().toISOString();
-            updatesById.set(product.id, updates);
-        }
-    });
-
-    for (const [id, updates] of updatesById) {
-        const { error: updateError } = await adminClient
-            .from('store_products')
-            .update(updates)
-            .eq('id', id);
-
-        if (updateError) {
-            setStatus(dashboardStatus, `No se pudieron sincronizar los datos de ${id}.`, true);
-            console.error(`Error al sincronizar ${id}:`, updateError);
-            return;
-        }
-        catalogChanged = true;
-    }
-
     if (catalogChanged) {
-        setStatus(dashboardStatus, `Catálogo actualizado: ${missingProducts.length} perfumes nuevos, categorías, precios e imágenes sincronizados.`);
+        setStatus(dashboardStatus, `Catálogo actualizado: ${missingProducts.length} perfumes nuevos.`);
         return loadProducts();
     }
 
