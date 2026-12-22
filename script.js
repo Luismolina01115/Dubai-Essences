@@ -60,9 +60,9 @@ checkoutDemoNotice.hidden = !checkoutDemoMode;
 turnstileWidget.hidden = checkoutDemoMode;
 const checkoutEmailInput = checkoutForm.elements.customerEmail;
 checkoutEmailInput.closest('label').hidden = checkoutDemoMode;
-checkoutEmailInput.required = !checkoutDemoMode;
-receiptInput.closest('label').hidden = !checkoutDemoMode;
-receiptInput.disabled = !checkoutDemoMode;
+checkoutEmailInput.required = false;
+receiptInput.closest('label').hidden = false;
+receiptInput.disabled = false;
 if (checkoutDemoMode) {
     checkoutForm.querySelector('[data-checkout-consent-text]').textContent =
         'Confirmo que entiendo que esto es solo una simulación: no se enviarán ni guardarán mis datos ni el comprobante.';
@@ -629,7 +629,9 @@ receiptInput.addEventListener('change', () => {
         return;
     }
     const error = validateReceiptFile(file);
-    receiptStatus.textContent = error || `Archivo seleccionado: ${file.name}. No se enviará en modo de prueba.`;
+    receiptStatus.textContent = error || (checkoutDemoMode
+        ? `Archivo seleccionado: ${file.name}. No se enviará en modo de prueba.`
+        : `Archivo seleccionado: ${file.name}.`);
     receiptStatus.dataset.error = String(Boolean(error));
 });
 
@@ -793,16 +795,15 @@ checkoutForm.addEventListener('submit', async (event) => {
         return;
     }
     const formData = new FormData(checkoutForm);
-    if (checkoutDemoMode) {
-        const receiptFile = receiptInput.files[0];
-        if (receiptFile) {
-            const receiptError = validateReceiptFile(receiptFile);
-            if (receiptError) {
-                setCheckoutStatus(receiptError, true);
-                return;
-            }
+    const receiptFile = receiptInput.files[0];
+    if (receiptFile) {
+        const receiptError = validateReceiptFile(receiptFile);
+        if (receiptError) {
+            setCheckoutStatus(receiptError, true);
+            return;
         }
-
+    }
+    if (checkoutDemoMode) {
         const demoItems = cart.map((item) => ({
             name: item.name,
             price: item.price,
@@ -839,22 +840,28 @@ checkoutForm.addEventListener('submit', async (event) => {
     orderRequestPending = true;
     setCheckoutStatus('Guardando tu pedido…');
 
+    const orderRequestBody = new FormData();
+    orderRequestBody.set('order', JSON.stringify({
+        customerName: formData.get('customerName'),
+        customerEmail: formData.get('customerEmail'),
+        customerPhone: formData.get('customerPhone'),
+        customerAddress: formData.get('customerAddress'),
+        privacyAccepted: formData.get('privacyAccepted') === 'on',
+        turnstileToken: token,
+        items: cart.map((item) => ({
+            productId: item.id,
+            quantity: item.quantity
+        }))
+    }));
+    if (receiptFile) {
+        orderRequestBody.set('receipt', receiptFile, receiptFile.name);
+    }
+
     let data;
     let error;
     try {
         ({ data, error } = await supabaseClient.functions.invoke('create-guest-order', {
-            body: {
-                customerName: formData.get('customerName'),
-                customerEmail: formData.get('customerEmail'),
-                customerPhone: formData.get('customerPhone'),
-                customerAddress: formData.get('customerAddress'),
-                privacyAccepted: formData.get('privacyAccepted') === 'on',
-                turnstileToken: token,
-                items: cart.map((item) => ({
-                    productId: item.id,
-                    quantity: item.quantity
-                }))
-            }
+            body: orderRequestBody
         }));
     } catch (requestError) {
         console.error('Falló la comunicación con el servicio de pedidos:', requestError);
@@ -890,8 +897,11 @@ checkoutForm.addEventListener('submit', async (event) => {
     renderOrderSummary(data.items, data.total);
     document.getElementById('order-reference').textContent = data.orderId;
     orderSuccessTitle.textContent = 'Tu solicitud quedó registrada';
-    orderSuccessMessage.textContent =
-        'Estado: pendiente de confirmación. Envía el resumen por WhatsApp; la tienda confirmará disponibilidad y coste de envío.';
+    orderSuccessMessage.textContent = receiptFile && data.receiptUploaded !== true
+        ? 'Estado: pendiente de confirmación. El pedido se guardó, pero el comprobante no pudo guardarse; envíalo por WhatsApp para completar la revisión.'
+        : receiptFile
+            ? 'Estado: pendiente de confirmación. El comprobante quedó adjunto; la tienda revisará el pago, disponibilidad y coste de envío.'
+            : 'Estado: pendiente de confirmación. Envía el resumen por WhatsApp; la tienda confirmará disponibilidad y coste de envío.';
     whatsappOrderLink.href = buildWhatsAppOrderUrl(data);
     whatsappOrderLink.hidden = false;
     checkoutForm.hidden = true;

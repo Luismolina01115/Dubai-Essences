@@ -36,6 +36,7 @@ let authenticatedUser = null;
 let currentConversation = null;
 let messageChannel = null;
 let conversationChannel = null;
+let orderChannel = null;
 let messageNotificationChannel = null;
 let products = [];
 let previewObjectUrl = null;
@@ -175,6 +176,21 @@ const authorizeAdmin = async (user) => {
     await loadContent();
     await loadOrders();
     await loadConversations();
+    if (orderChannel) {
+        await adminClient.removeChannel(orderChannel);
+    }
+    orderChannel = adminClient
+        .channel('admin-order-list')
+        .on('postgres_changes', {
+            event: '*',
+            schema: 'public',
+            table: 'store_orders'
+        }, loadOrders)
+        .subscribe((connectionStatus) => {
+            if (connectionStatus === 'CHANNEL_ERROR' || connectionStatus === 'TIMED_OUT') {
+                setStatus(dashboardStatus, 'No se están recibiendo pedidos en tiempo real.', true);
+            }
+        });
     if (conversationChannel) {
         await adminClient.removeChannel(conversationChannel);
     }
@@ -599,7 +615,7 @@ contentForm.addEventListener('submit', async (event) => {
 const loadOrders = async () => {
     const { data, error } = await adminClient
         .from('store_orders')
-        .select('id, customer_name, customer_email, customer_phone, customer_address, status, total, items, created_at')
+        .select('id, customer_name, customer_email, customer_phone, customer_address, payment_receipt_path, status, total, items, created_at')
         .order('created_at', { ascending: false });
 
     if (error) {
@@ -612,7 +628,7 @@ const loadOrders = async () => {
     if (data.length === 0) {
         const row = document.createElement('tr');
         const cell = document.createElement('td');
-        cell.colSpan = 9;
+        cell.colSpan = 11;
         cell.textContent = 'Todavía no hay pedidos registrados.';
         row.append(cell);
         ordersList.append(row);
@@ -621,14 +637,25 @@ const loadOrders = async () => {
 
     data.forEach((order) => {
         const row = document.createElement('tr');
+        const orderStatusLabels = {
+            pending: 'Pendiente de confirmación',
+            confirmed: 'Confirmado',
+            dispatched: 'Despachado'
+        };
+        const missingContactData = [
+            order.customer_name,
+            order.customer_phone,
+            order.customer_address
+        ].some((value) => typeof value !== 'string' || value.trim() === '');
+        const statusLabel = orderStatusLabels[order.status] || order.status;
         [
             order.id,
             new Intl.DateTimeFormat('es-ES', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(order.created_at)),
             order.customer_name,
-            order.customer_email,
+            order.customer_email || '—',
             order.customer_phone || '—',
             order.customer_address || '—',
-            order.status,
+            missingContactData ? `${statusLabel} · revisar datos` : statusLabel,
             Array.isArray(order.items)
                 ? order.items.map((item) => `${item.quantity || 1} × ${item.name || 'Producto'}`).join(', ')
                 : '—',
@@ -638,8 +665,88 @@ const loadOrders = async () => {
             cell.textContent = value;
             row.append(cell);
         });
+
+        const receiptCell = document.createElement('td');
+        if (order.payment_receipt_path) {
+            const receiptButton = document.createElement('button');
+            receiptButton.type = 'button';
+            receiptButton.textContent = 'Ver comprobante';
+            receiptButton.addEventListener('click', () => {
+                void openOrderReceipt(order.payment_receipt_path, receiptButton);
+            });
+            receiptCell.append(receiptButton);
+        } else {
+            receiptCell.textContent = 'No adjunto';
+        }
+        row.append(receiptCell);
+
+        const actionsCell = document.createElement('td');
+        if (order.status === 'pending' || order.status === 'confirmed') {
+            const nextStatus = order.status === 'pending' ? 'confirmed' : 'dispatched';
+            const actionButton = document.createElement('button');
+            actionButton.type = 'button';
+            actionButton.textContent = nextStatus === 'confirmed' ? 'Confirmar pedido' : 'Marcar despachado';
+            actionButton.addEventListener('click', () => {
+                void updateOrderStatus(order.id, nextStatus, actionButton);
+            });
+            actionsCell.append(actionButton);
+        } else {
+            actionsCell.textContent = 'Completado';
+        }
+        row.append(actionsCell);
         ordersList.append(row);
     });
+};
+
+const updateOrderStatus = async (orderId, nextStatus, button) => {
+    button.disabled = true;
+    const { error } = await adminClient.rpc('update_store_order_status', {
+        p_order_id: orderId,
+        p_status: nextStatus
+    });
+
+    if (error) {
+        button.disabled = false;
+        setStatus(dashboardStatus, 'No se pudo actualizar el estado del pedido.', true);
+        console.error('Error al actualizar el estado del pedido:', error);
+        return;
+    }
+
+    setStatus(dashboardStatus, nextStatus === 'confirmed' ? 'Pedido confirmado.' : 'Pedido marcado como despachado.');
+    await loadOrders();
+};
+
+const openOrderReceipt = async (path, button) => {
+    const receiptWindow = window.open('about:blank', '_blank');
+    if (!receiptWindow) {
+        setStatus(dashboardStatus, 'Permite las ventanas emergentes para abrir el comprobante.', true);
+        return;
+    }
+    receiptWindow.opener = null;
+    button.disabled = true;
+
+    let result;
+    try {
+        result = await adminClient.storage
+            .from('order-payment-receipts')
+            .createSignedUrl(path, 120);
+    } catch (error) {
+        receiptWindow.close();
+        button.disabled = false;
+        setStatus(dashboardStatus, 'No se pudo abrir el comprobante.', true);
+        console.error('Error al generar un enlace privado para el comprobante:', error);
+        return;
+    }
+
+    button.disabled = false;
+    if (result.error || !result.data?.signedUrl) {
+        receiptWindow.close();
+        setStatus(dashboardStatus, 'No se pudo abrir el comprobante.', true);
+        console.error('Error al generar un enlace privado para el comprobante:', result.error);
+        return;
+    }
+
+    receiptWindow.location.href = result.data.signedUrl;
 };
 
 const renderMessages = (container, messages, customerId) => {
@@ -876,6 +983,10 @@ signOutButton.addEventListener('click', async () => {
     if (conversationChannel) {
         await adminClient.removeChannel(conversationChannel);
         conversationChannel = null;
+    }
+    if (orderChannel) {
+        await adminClient.removeChannel(orderChannel);
+        orderChannel = null;
     }
     if (messageChannel) {
         await adminClient.removeChannel(messageChannel);

@@ -278,7 +278,7 @@
                     <p>El envío y su coste se confirmarán por WhatsApp antes de cerrar la compra.</p>
                 </div>
                 <p id="checkout-config-notice" class="cart-checkout-notice">
-                    Los pedidos se habilitarán cuando estén publicados los detalles de envío, devoluciones y privacidad, y completada la configuración segura.
+                    Los pedidos reales aún no están activos. Hay que aplicar las migraciones, desplegar la función de pedidos, configurar Turnstile y completar los datos de envío y privacidad.
                 </p>
                 <p class="cart-checkout-notice checkout-demo-notice" data-checkout-demo-notice hidden>
                     Simulación de prueba: no se creará ningún pedido real ni se enviarán o guardarán tus datos o archivos. El pago con tarjeta y Klarna todavía no están disponibles.
@@ -286,21 +286,24 @@
                 <button class="checkout-submit-button" type="button" data-start-checkout hidden>Hacer pedido</button>
                 <form id="checkout-form" class="checkout-form" hidden>
                     <h3>Datos del pedido</h3>
+                    <p class="checkout-payment-notice">
+                        Puedes dejar los datos de contacto incompletos; el pedido quedará pendiente para que la tienda lo revise antes de aprobarlo y despacharlo.
+                    </p>
                     <label>
-                        Nombre completo
-                        <input name="customerName" type="text" autocomplete="name" minlength="2" maxlength="120" required>
+                        Nombre completo (opcional)
+                        <input name="customerName" type="text" autocomplete="name" maxlength="120">
                     </label>
                     <label data-customer-email>
-                        Correo electrónico
-                        <input name="customerEmail" type="email" autocomplete="email" maxlength="254" required>
+                        Correo electrónico (opcional)
+                        <input name="customerEmail" type="text" autocomplete="email" maxlength="254">
                     </label>
                     <label>
-                        Dirección de entrega
-                        <textarea name="customerAddress" autocomplete="street-address" minlength="5" maxlength="500" rows="3" required></textarea>
+                        Dirección de entrega (opcional)
+                        <textarea name="customerAddress" autocomplete="street-address" maxlength="500" rows="3"></textarea>
                     </label>
                     <label>
-                        Número de móvil
-                        <input name="customerPhone" type="tel" autocomplete="tel" minlength="6" maxlength="40" required>
+                        Número de móvil (opcional)
+                        <input name="customerPhone" type="tel" autocomplete="tel" maxlength="40">
                     </label>
                     <p class="checkout-payment-notice">
                         Método de pago previsto: transferencia bancaria. Puedes seleccionar el comprobante de forma opcional. Tarjeta y Klarna se añadirán más adelante.

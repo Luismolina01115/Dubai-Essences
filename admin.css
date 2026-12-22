@@ -373,6 +373,12 @@ button:focus-visible {
     overflow-x: auto;
 }
 
+.admin-table-wrap button {
+    padding: 0.45rem 0.7rem;
+    font-size: 0.78rem;
+    white-space: nowrap;
+}
+
 table {
     width: 100%;
     border-collapse: collapse;

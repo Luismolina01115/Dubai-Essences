@@ -1,6 +1,16 @@
 const allowedOrigin = 'https://dubai-essences.luismolina01115.workers.dev';
 const allowedHostname = 'dubai-essences.luismolina01115.workers.dev';
-const maxRequestBytes = 20_000;
+const receiptBucket = 'order-payment-receipts';
+const maxReceiptBytes = 5 * 1024 * 1024;
+const maxJsonRequestBytes = 20_000;
+const maxMultipartRequestBytes = maxReceiptBytes + 30_000;
+const receiptExtensions: Record<string, string> = {
+    'application/pdf': 'pdf',
+    'image/gif': 'gif',
+    'image/jpeg': 'jpg',
+    'image/png': 'png',
+    'image/webp': 'webp'
+};
 
 const corsHeaders = (origin: string) => ({
     'Access-Control-Allow-Origin': origin,
@@ -21,6 +31,27 @@ const jsonResponse = (status: number, body: Record<string, unknown>, origin: str
 const isRecord = (value: unknown): value is Record<string, unknown> =>
     typeof value === 'object' && value !== null && !Array.isArray(value);
 
+const hasReceiptSignature = (contentType: string, bytes: Uint8Array) => {
+    if (contentType === 'application/pdf') {
+        return new TextDecoder().decode(bytes.slice(0, 5)) === '%PDF-';
+    }
+    if (contentType === 'image/jpeg') {
+        return bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+    }
+    if (contentType === 'image/png') {
+        return bytes.slice(0, 8).join(',') === '137,80,78,71,13,10,26,10';
+    }
+    if (contentType === 'image/gif') {
+        const signature = new TextDecoder().decode(bytes.slice(0, 6));
+        return signature === 'GIF87a' || signature === 'GIF89a';
+    }
+    if (contentType === 'image/webp') {
+        return new TextDecoder().decode(bytes.slice(0, 4)) === 'RIFF'
+            && new TextDecoder().decode(bytes.slice(8, 12)) === 'WEBP';
+    }
+    return false;
+};
+
 Deno.serve(async (request) => {
     const origin = request.headers.get('origin') || '';
     if (origin !== allowedOrigin) {
@@ -32,15 +63,21 @@ Deno.serve(async (request) => {
     if (request.method !== 'POST') {
         return jsonResponse(405, { error: 'Method not allowed' }, origin);
     }
-    if (!request.headers.get('content-type')?.toLowerCase().startsWith('application/json')) {
-        return jsonResponse(415, { error: 'Content type must be application/json' }, origin);
+    const requestContentType = request.headers.get('content-type') || '';
+    const contentType = requestContentType.toLowerCase();
+    const isJson = contentType.startsWith('application/json');
+    const isMultipart = contentType.startsWith('multipart/form-data;');
+    if (!isJson && !isMultipart) {
+        return jsonResponse(415, { error: 'Content type must be JSON or multipart form data' }, origin);
     }
+    const requestSizeLimit = isMultipart ? maxMultipartRequestBytes : maxJsonRequestBytes;
     if (Deno.env.get('STORE_ORDERS_ENABLED') !== 'true') {
         return jsonResponse(503, { error: 'Order submission is not enabled' }, origin);
     }
 
-    const contentLength = Number(request.headers.get('content-length') || 0);
-    if (contentLength > maxRequestBytes) {
+    const contentLengthHeader = request.headers.get('content-length');
+    const contentLength = contentLengthHeader ? Number(contentLengthHeader) : 0;
+    if (!Number.isFinite(contentLength) || contentLength > requestSizeLimit) {
         return jsonResponse(413, { error: 'Request is too large' }, origin);
     }
 
@@ -58,7 +95,7 @@ Deno.serve(async (request) => {
                 break;
             }
             requestBytes += value.byteLength;
-            if (requestBytes > maxRequestBytes) {
+            if (requestBytes > requestSizeLimit) {
                 try {
                     await reader.cancel();
                 } catch (error) {
@@ -79,17 +116,54 @@ Deno.serve(async (request) => {
         requestBody.set(chunk, bodyOffset);
         bodyOffset += chunk.byteLength;
     }
-    const rawBody = new TextDecoder().decode(requestBody);
-
     let body: unknown;
+    let receiptFile: File | null = null;
     try {
-        body = JSON.parse(rawBody);
+        if (isMultipart) {
+            const multipartRequest = new Request(request.url, {
+                method: 'POST',
+                headers: { 'content-type': requestContentType },
+                body: requestBody
+            });
+            const formData = await multipartRequest.formData();
+            const orderPayload = formData.get('order');
+            if (typeof orderPayload !== 'string') {
+                return jsonResponse(400, { error: 'Order data is missing' }, origin);
+            }
+            body = JSON.parse(orderPayload);
+
+            const receiptEntry = formData.get('receipt');
+            if (receiptEntry !== null) {
+                if (!(receiptEntry instanceof File) || receiptEntry.size === 0) {
+                    return jsonResponse(400, { error: 'The payment receipt is invalid' }, origin);
+                }
+                receiptFile = receiptEntry;
+            }
+        } else {
+            body = JSON.parse(new TextDecoder().decode(requestBody));
+        }
     } catch (error) {
-        console.error('Invalid order request JSON:', error);
+        console.error('Invalid order request body:', error);
         return jsonResponse(400, { error: 'Invalid request' }, origin);
     }
     if (!isRecord(body)) {
         return jsonResponse(400, { error: 'Invalid request' }, origin);
+    }
+
+    let receiptBytes: Uint8Array | null = null;
+    if (receiptFile) {
+        if (receiptFile.size > maxReceiptBytes || !receiptExtensions[receiptFile.type]) {
+            return jsonResponse(400, { error: 'El comprobante debe ser una imagen o PDF de hasta 5 MB.' }, origin);
+        }
+        try {
+            receiptBytes = new Uint8Array(await receiptFile.arrayBuffer());
+        } catch (error) {
+            console.error('Could not read payment receipt:', error);
+            return jsonResponse(400, { error: 'No se pudo leer el comprobante.' }, origin);
+        }
+        if (!hasReceiptSignature(receiptFile.type, receiptBytes)) {
+            return jsonResponse(400, { error: 'El tipo de archivo no coincide con su contenido.' }, origin);
+        }
     }
 
     const customerName = typeof body.customerName === 'string' ? body.customerName.trim() : '';
@@ -101,11 +175,10 @@ Deno.serve(async (request) => {
     const items = body.items;
 
     if (
-        customerName.length < 2 || customerName.length > 120 ||
+        customerName.length > 120 ||
         customerEmail.length > 254 ||
-        !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerEmail) ||
-        customerPhone.length < 6 || customerPhone.length > 40 ||
-        customerAddress.length < 5 || customerAddress.length > 500 ||
+        customerPhone.length > 40 ||
+        customerAddress.length > 500 ||
         !privacyAccepted ||
         turnstileToken.length === 0 || turnstileToken.length > 2048 ||
         !Array.isArray(items) || items.length === 0 || items.length > 20
@@ -222,5 +295,74 @@ Deno.serve(async (request) => {
         return jsonResponse(502, { error: 'No se pudo confirmar el pedido guardado.' }, origin);
     }
 
-    return jsonResponse(200, order, origin);
+    if (!receiptFile || !receiptBytes) {
+        return jsonResponse(200, { ...order, receiptUploaded: false }, origin);
+    }
+
+    const receiptPath = `${order.orderId}/${crypto.randomUUID()}.${receiptExtensions[receiptFile.type]}`;
+    const encodedReceiptPath = receiptPath.split('/').map(encodeURIComponent).join('/');
+    const storageBaseUrl = supabaseUrl.replace(/\/+$/, '');
+    const storageObjectUrl = `${storageBaseUrl}/storage/v1/object/${receiptBucket}/${encodedReceiptPath}`;
+    let receiptUploadResponse: Response;
+    try {
+        receiptUploadResponse = await fetch(storageObjectUrl, {
+            method: 'POST',
+            headers: {
+                'apikey': serviceRoleKey,
+                'Authorization': `Bearer ${serviceRoleKey}`,
+                'Content-Type': receiptFile.type,
+                'x-upsert': 'false'
+            },
+            body: receiptBytes
+        });
+    } catch (error) {
+        console.error('Payment receipt upload request failed:', error);
+        return jsonResponse(200, { ...order, receiptUploaded: false }, origin);
+    }
+    if (!receiptUploadResponse.ok) {
+        console.error('Payment receipt upload returned HTTP status:', receiptUploadResponse.status);
+        return jsonResponse(200, { ...order, receiptUploaded: false }, origin);
+    }
+
+    let receiptLinkResponse: Response;
+    try {
+        receiptLinkResponse = await fetch(
+            `${storageBaseUrl}/rest/v1/store_orders?id=eq.${encodeURIComponent(order.orderId)}`,
+            {
+                method: 'PATCH',
+                headers: {
+                    'apikey': serviceRoleKey,
+                    'Authorization': `Bearer ${serviceRoleKey}`,
+                    'Content-Type': 'application/json',
+                    'Prefer': 'return=minimal'
+                },
+                body: JSON.stringify({ payment_receipt_path: receiptPath })
+            }
+        );
+    } catch (error) {
+        console.error('Could not link payment receipt to the order:', error);
+        receiptLinkResponse = new Response(null, { status: 500 });
+    }
+    if (!receiptLinkResponse.ok) {
+        console.error('Linking payment receipt returned HTTP status:', receiptLinkResponse.status);
+        try {
+            const cleanupResponse = await fetch(`${storageBaseUrl}/storage/v1/object/${receiptBucket}`, {
+                method: 'DELETE',
+                headers: {
+                    'apikey': serviceRoleKey,
+                    'Authorization': `Bearer ${serviceRoleKey}`,
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ prefixes: [receiptPath] })
+            });
+            if (!cleanupResponse.ok) {
+                console.error('Could not remove an unlinked payment receipt:', cleanupResponse.status);
+            }
+        } catch (error) {
+            console.error('Could not clean up an unlinked payment receipt:', error);
+        }
+        return jsonResponse(200, { ...order, receiptUploaded: false }, origin);
+    }
+
+    return jsonResponse(200, { ...order, receiptUploaded: true }, origin);
 });
