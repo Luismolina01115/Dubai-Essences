@@ -1,0 +1,4 @@
+project_id = "fnpjuqazkahmqlmsjlox"
+
+[functions.create-guest-order]
+verify_jwt = false

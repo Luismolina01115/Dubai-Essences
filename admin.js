@@ -15,6 +15,9 @@ const conversationList = document.querySelector('[data-conversation-list]');
 const adminMessages = document.querySelector('[data-admin-messages]');
 const adminChatForm = document.querySelector('[data-admin-chat-form]');
 const ordersList = document.querySelector('[data-orders-list]');
+const chatUnreadBadge = document.querySelector('[data-chat-unread-count]');
+const adminNotificationButton = document.querySelector('[data-enable-admin-notifications]');
+const adminNotificationStatus = document.querySelector('[data-admin-notification-status]');
 const imageFileInput = productForm.querySelector('[name="image-file"]');
 const imageUrlInput = productForm.elements.image;
 const imagePreviewWrap = productForm.querySelector('[data-image-preview-wrap]');
@@ -33,13 +36,52 @@ let authenticatedUser = null;
 let currentConversation = null;
 let messageChannel = null;
 let conversationChannel = null;
+let messageNotificationChannel = null;
 let products = [];
 let previewObjectUrl = null;
+let conversations = [];
+const unreadMessagesByConversation = new Map();
 
 const setStatus = (element, message, isError = false) => {
     element.textContent = message;
     element.dataset.error = String(isError);
 };
+
+const updateUnreadMessageBadge = () => {
+    const unreadCount = Array.from(unreadMessagesByConversation.values())
+        .reduce((total, count) => total + count, 0);
+    chatUnreadBadge.hidden = unreadCount === 0;
+    chatUnreadBadge.textContent = unreadCount > 9 ? '9+' : String(unreadCount);
+    chatUnreadBadge.setAttribute('aria-label', `${unreadCount} mensajes sin leer`);
+};
+
+const updateAdminNotificationControls = () => {
+    if (!('Notification' in window)) {
+        adminNotificationButton.hidden = true;
+        adminNotificationStatus.textContent = 'Este navegador no admite notificaciones del sistema.';
+        return;
+    }
+
+    adminNotificationButton.hidden = Notification.permission !== 'default';
+    adminNotificationStatus.textContent = Notification.permission === 'granted'
+        ? 'Notificaciones del navegador activadas.'
+        : Notification.permission === 'denied'
+            ? 'Las notificaciones están bloqueadas en los ajustes del navegador.'
+            : '';
+};
+
+adminNotificationButton.addEventListener('click', async () => {
+    try {
+        await Notification.requestPermission();
+        updateAdminNotificationControls();
+    } catch (error) {
+        console.error('No se pudo solicitar permiso para notificaciones administrativas:', error);
+        adminNotificationStatus.textContent = 'No se pudo activar las notificaciones del navegador.';
+    }
+});
+
+updateUnreadMessageBadge();
+updateAdminNotificationControls();
 
 const showImagePreview = (source) => {
     if (previewObjectUrl && previewObjectUrl !== source) {
@@ -144,6 +186,7 @@ const authorizeAdmin = async (user) => {
             table: 'store_conversations'
         }, loadConversations)
         .subscribe();
+    startAdminMessageNotifications();
 };
 
 const setActiveTab = (name) => {
@@ -556,7 +599,7 @@ contentForm.addEventListener('submit', async (event) => {
 const loadOrders = async () => {
     const { data, error } = await adminClient
         .from('store_orders')
-        .select('id, customer_name, customer_email, status, total, items, created_at')
+        .select('id, customer_name, customer_email, customer_phone, customer_address, status, total, items, created_at')
         .order('created_at', { ascending: false });
 
     if (error) {
@@ -569,7 +612,7 @@ const loadOrders = async () => {
     if (data.length === 0) {
         const row = document.createElement('tr');
         const cell = document.createElement('td');
-        cell.colSpan = 6;
+        cell.colSpan = 9;
         cell.textContent = 'Todavía no hay pedidos registrados.';
         row.append(cell);
         ordersList.append(row);
@@ -579,9 +622,12 @@ const loadOrders = async () => {
     data.forEach((order) => {
         const row = document.createElement('tr');
         [
+            order.id,
             new Intl.DateTimeFormat('es-ES', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(order.created_at)),
             order.customer_name,
             order.customer_email,
+            order.customer_phone || '—',
+            order.customer_address || '—',
             order.status,
             Array.isArray(order.items)
                 ? order.items.map((item) => `${item.quantity || 1} × ${item.name || 'Producto'}`).join(', ')
@@ -634,10 +680,15 @@ const loadConversationMessages = async () => {
 
 const selectConversation = async (conversation) => {
     currentConversation = conversation;
+    unreadMessagesByConversation.delete(conversation.id);
+    updateUnreadMessageBadge();
     document.querySelector('[data-chat-empty]').hidden = true;
     adminChatForm.hidden = false;
     conversationList.querySelectorAll('[data-conversation-id]').forEach((button) => {
         button.setAttribute('aria-current', String(button.dataset.conversationId === conversation.id));
+        if (button.dataset.conversationId === conversation.id) {
+            button.querySelector('.conversation-unread-badge')?.remove();
+        }
     });
 
     if (messageChannel) {
@@ -668,6 +719,7 @@ const loadConversations = async () => {
         return;
     }
 
+    conversations = data;
     conversationList.replaceChildren();
     if (data.length === 0) {
         const empty = document.createElement('p');
@@ -688,9 +740,74 @@ const loadConversations = async () => {
         const email = document.createElement('span');
         email.textContent = conversation.customer_email;
         button.append(name, email);
+        const unreadCount = unreadMessagesByConversation.get(conversation.id) || 0;
+        if (unreadCount > 0) {
+            const badge = document.createElement('span');
+            badge.className = 'conversation-unread-badge';
+            badge.textContent = unreadCount > 9 ? '9+' : String(unreadCount);
+            badge.setAttribute('aria-label', `${unreadCount} mensajes sin leer`);
+            button.append(badge);
+        }
         button.addEventListener('click', () => selectConversation(conversation));
         conversationList.append(button);
     });
+};
+
+const startAdminMessageNotifications = () => {
+    if (!adminClient || !currentAdmin) {
+        return;
+    }
+    if (messageNotificationChannel) {
+        void adminClient.removeChannel(messageNotificationChannel);
+    }
+
+    messageNotificationChannel = adminClient
+        .channel('admin-message-notifications')
+        .on('postgres_changes', {
+            event: 'INSERT',
+            schema: 'public',
+            table: 'store_messages'
+        }, (payload) => {
+            const message = payload.new;
+            if (!currentAdmin || message.sender_id === currentAdmin.id) {
+                return;
+            }
+
+            const chatPanel = document.querySelector('[data-panel="chat"]');
+            const isViewingConversation = !document.hidden
+                && !chatPanel.hidden
+                && currentConversation?.id === message.conversation_id;
+            if (!isViewingConversation) {
+                const unreadCount = unreadMessagesByConversation.get(message.conversation_id) || 0;
+                unreadMessagesByConversation.set(message.conversation_id, unreadCount + 1);
+                updateUnreadMessageBadge();
+                void loadConversations();
+            }
+
+            if (document.hidden && 'Notification' in window && Notification.permission === 'granted') {
+                try {
+                    const notification = new Notification('Nuevo mensaje en Dubai Essences', {
+                        body: 'Un cliente ha escrito en el chat.',
+                        tag: `admin-chat-${message.conversation_id}`
+                    });
+                    notification.onclick = () => {
+                        window.focus();
+                        setActiveTab('chat');
+                        const conversation = conversations.find((item) => item.id === message.conversation_id);
+                        if (conversation) {
+                            void selectConversation(conversation);
+                        }
+                    };
+                } catch (error) {
+                    console.error('No se pudo mostrar la notificación de un mensaje:', error);
+                }
+            }
+        })
+        .subscribe((connectionStatus) => {
+            if (connectionStatus === 'CHANNEL_ERROR' || connectionStatus === 'TIMED_OUT') {
+                setStatus(dashboardStatus, 'No se están recibiendo avisos de nuevos mensajes en tiempo real.', true);
+            }
+        });
 };
 
 adminChatForm.addEventListener('submit', async (event) => {
@@ -764,6 +881,13 @@ signOutButton.addEventListener('click', async () => {
         await adminClient.removeChannel(messageChannel);
         messageChannel = null;
     }
+    if (messageNotificationChannel) {
+        await adminClient.removeChannel(messageNotificationChannel);
+        messageNotificationChannel = null;
+    }
+    unreadMessagesByConversation.clear();
+    conversations = [];
+    updateUnreadMessageBadge();
     showLogin('Sesión cerrada.');
 });
 

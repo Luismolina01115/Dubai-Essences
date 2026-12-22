@@ -15,9 +15,12 @@
         <!-- FILA 1: Logotipo y Acciones de Usuario -->
         <div class="header-top-row">
             <!-- Izquierda: Logotipo Rediseñado de Autor -->
-            <a class="brand-logo" href="#inicio">
-            <img src="logo-dubai-essence.jpeg" alt="Logo de Dubai Essence" style="height: 120px; width: auto; display: block;">
-            </a>
+            <div class="header-brand-group">
+                <a class="brand-logo" href="#inicio">
+                    <img src="logo-dubai-essence.jpeg" alt="Logo de Dubai Essence" style="height: 120px; width: auto; display: block;">
+                </a>
+                <span id="nombre-usuario-pantalla" class="header-user-name" style="display: none;"></span>
+            </div>
             
             <!-- Derecha: Acciones y Bolsa -->
             <div class="header-actions">
@@ -27,7 +30,6 @@
                         <button id="btn-barra-registro" onclick="window.location.href='#registro'">Registrarse</button>
                     </div>
                     <div id="usuario-connected" style="display: none;">
-                        <span id="nombre-usuario-pantalla">¡Bienvenido!</span>
                         <button id="btn-cerrar-sesion" onclick="cerrarSesion()">Cerrar Sesión</button>
                     </div>
                 </div>
@@ -84,8 +86,8 @@
             <span class="nav-icon">☰</span>
             <span class="nav-label">Menú</span>
         </a>
-        <a href="#" onclick="mostrarModalLogin()" class="bottom-nav-item" aria-label="Iniciar sesión">
-            <span class="nav-icon">👤</span>
+        <a href="#" class="bottom-nav-item" data-mobile-account data-authenticated="false" aria-label="Iniciar sesión">
+            <span class="nav-icon" aria-hidden="true">👤</span>
             <span class="nav-label">Entrar</span>
         </a>
     </nav>
@@ -186,7 +188,16 @@
                 </article>
                 <article id="pagos">
                     <h3>Métodos de pago</h3>
-                    <p>Los pagos aún no están habilitados. No se realizará ningún cobro desde esta página.</p>
+                    <p>Se acepta transferencia bancaria a ABANCA. Después de pagar, envía el comprobante por WhatsApp. No se realiza ningún cobro desde esta página.</p>
+                    <div class="bank-payment-details">
+                        <strong class="bank-name">ABANCA</strong>
+                        <label for="store-iban">IBAN</label>
+                        <div class="bank-iban-row">
+                            <input id="store-iban" type="text" value="ES92 2080 5209 4230 4003 6977" readonly>
+                            <button type="button" data-copy-iban>Copiar</button>
+                        </div>
+                        <p class="bank-iban-status" data-iban-copy-status aria-live="polite"></p>
+                    </div>
                 </article>
                 <article id="privacidad">
                     <h3>Privacidad y cookies</h3>
@@ -217,7 +228,11 @@
                 </label>
                 <label>
                     Contraseña
-                    <input type="password" name="password" placeholder="Crea una contraseña" required>
+                    <input type="password" name="password" placeholder="Crea una contraseña" autocomplete="new-password" required>
+                </label>
+                <label>
+                    Confirmar contraseña
+                    <input type="password" name="confirmPassword" placeholder="Repite la contraseña" autocomplete="new-password" required>
                 </label>
                 <button type="submit">Registrarse</button>
                 <p id="form-message" class="form-message" aria-live="polite"></p>
@@ -231,7 +246,12 @@
             <p>Una nueva historia está por comenzar.</p>
         </div>
         <div class="footer-contact">
-            <span>Datos de contacto pendientes de configurar.</span>
+            <span>Visítanos en la tienda física</span>
+            <address>
+                Meixon Frío, 13, bajo<br>
+                36800 Redondela
+            </address>
+            <a href="https://www.google.com/maps/search/?api=1&amp;query=Meixon+Fr%C3%ADo+13%2C+bajo%2C+36800+Redondela" target="_blank" rel="noopener noreferrer">Cómo llegar</a>
         </div>
         <nav class="footer-legal" aria-label="Información de compra y legal">
             <a href="#envios">Envíos</a>
@@ -255,12 +275,66 @@
                         <span>Subtotal de productos</span>
                         <strong id="cart-subtotal">0,00 €</strong>
                     </div>
-                    <p>El coste de envío se confirmará cuando estén definidas las zonas y tarifas.</p>
+                    <p>El envío y su coste se confirmarán por WhatsApp antes de cerrar la compra.</p>
                 </div>
-                <p class="cart-checkout-notice">El pago y el canal de contacto aún están por configurar. El pedido no se enviará ni cobrará todavía.</p>
-                <button class="checkout-pending-button" type="button" disabled>Finalizar compra (pendiente)</button>
+                <p id="checkout-config-notice" class="cart-checkout-notice">
+                    Los pedidos se habilitarán cuando estén publicados los detalles de envío, devoluciones y privacidad, y completada la configuración segura.
+                </p>
+                <p class="cart-checkout-notice checkout-demo-notice" data-checkout-demo-notice hidden>
+                    Simulación de prueba: no se creará ningún pedido real ni se enviarán o guardarán tus datos o archivos. El pago con tarjeta y Klarna todavía no están disponibles.
+                </p>
+                <button class="checkout-submit-button" type="button" data-start-checkout hidden>Hacer pedido</button>
+                <form id="checkout-form" class="checkout-form" hidden>
+                    <h3>Datos del pedido</h3>
+                    <label>
+                        Nombre completo
+                        <input name="customerName" type="text" autocomplete="name" minlength="2" maxlength="120" required>
+                    </label>
+                    <label data-customer-email>
+                        Correo electrónico
+                        <input name="customerEmail" type="email" autocomplete="email" maxlength="254" required>
+                    </label>
+                    <label>
+                        Dirección de entrega
+                        <textarea name="customerAddress" autocomplete="street-address" minlength="5" maxlength="500" rows="3" required></textarea>
+                    </label>
+                    <label>
+                        Número de móvil
+                        <input name="customerPhone" type="tel" autocomplete="tel" minlength="6" maxlength="40" required>
+                    </label>
+                    <p class="checkout-payment-notice">
+                        Método de pago previsto: transferencia bancaria. Puedes seleccionar el comprobante de forma opcional. Tarjeta y Klarna se añadirán más adelante.
+                    </p>
+                    <label>
+                        Comprobante de transferencia (opcional)
+                        <input name="paymentReceipt" type="file" accept="image/jpeg,image/png,image/webp,image/gif,application/pdf">
+                    </label>
+                    <p class="checkout-receipt-help" data-receipt-status aria-live="polite">
+                        Imágenes JPG, PNG, WebP o GIF y archivos PDF, hasta 5 MB.
+                    </p>
+                    <label class="checkout-consent">
+                        <input name="privacyAccepted" type="checkbox" required>
+                        <span data-checkout-consent-text>Acepto que Dubai Essences use estos datos para gestionar y confirmar mi pedido. <a href="#privacidad" data-close-cart>Consultar privacidad</a></span>
+                    </label>
+                    <div id="turnstile-widget" class="turnstile-widget"></div>
+                    <p id="checkout-status" class="checkout-status" aria-live="polite"></p>
+                    <button class="checkout-submit-button" type="submit" data-checkout-submit>Confirmar pedido de prueba</button>
+                    <button class="checkout-cancel-button" type="button" data-cancel-checkout>Volver a la bolsa</button>
+                </form>
                 <button class="cart-clear-button" type="button" data-clear-cart>Vaciar bolsa</button>
             </div>
+            <section id="order-success" class="order-success" aria-live="polite" hidden>
+                <h3 data-order-success-title>Tu solicitud quedó registrada</h3>
+                <p>Referencia: <strong id="order-reference"></strong></p>
+                <div class="order-summary">
+                    <h4>Productos del pedido</h4>
+                    <ul data-order-items></ul>
+                    <p>Subtotal de productos: <strong data-order-subtotal></strong></p>
+                    <p>El coste del envío se confirmará por separado.</p>
+                </div>
+                <p data-order-success-message>Envía el resumen por WhatsApp. La tienda confirmará disponibilidad y envío; si pagas por transferencia, envía el comprobante por ese mismo canal.</p>
+                <a id="whatsapp-order-link" class="checkout-submit-button whatsapp-order-link" href="#" target="_blank" rel="noopener noreferrer">Enviar por WhatsApp</a>
+            </section>
         </div>
     </dialog>
 
@@ -270,12 +344,28 @@
         <p id="product-image-caption" class="product-image-modal-caption"></p>
     </dialog>
 
-    <button class="customer-chat-launcher" type="button" data-open-chat>Chat con la tienda</button>
+    <a class="whatsapp-chat-launcher" href="https://wa.me/34672871309" target="_blank" rel="noopener noreferrer" aria-label="Abrir WhatsApp de Dubai Essences" title="WhatsApp">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M20.2 11.8a8.2 8.2 0 0 1-12.1 7.1L3 20l1.2-4.9a8.2 8.2 0 1 1 16-3.3Z"></path>
+            <path d="M8.2 8.1c.2-.4.4-.4.6-.4h.5c.2 0 .4 0 .5.4l.7 1.6c.1.2.1.4 0 .5l-.5.6c-.2.2-.2.3-.1.5.4.7 1 1.3 1.7 1.7.2.1.3.1.5-.1l.6-.6c.2-.2.3-.2.5-.1l1.5.7c.3.1.4.3.4.5 0 .3-.2 1.1-.7 1.5-.5.4-1.1.6-1.8.4-.7-.2-1.6-.5-2.7-1.5-1.3-1.1-2.1-2.5-2.3-3.2-.3-.7 0-1.4.4-1.9Z"></path>
+        </svg>
+    </a>
+    <button class="customer-chat-launcher" type="button" data-open-chat aria-label="Abrir chat interno con Dubai Essences" title="Chat con la tienda">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M20 11.5a8.5 8.5 0 0 1-12.6 7.4L3 20l1.2-4.5A8.5 8.5 0 1 1 20 11.5Z"></path>
+            <circle cx="8.5" cy="11.5" r=".7"></circle>
+            <circle cx="12" cy="11.5" r=".7"></circle>
+            <circle cx="15.5" cy="11.5" r=".7"></circle>
+        </svg>
+        <span class="chat-unread-badge" data-chat-unread hidden></span>
+    </button>
     <dialog id="customer-chat-modal" class="customer-chat-modal" aria-labelledby="customer-chat-title">
         <div class="customer-chat-content">
             <button class="customer-chat-close" type="button" data-close-chat aria-label="Cerrar chat">&times;</button>
             <h2 id="customer-chat-title">Chat con la tienda</h2>
             <p class="customer-chat-status" data-chat-status aria-live="polite"></p>
+            <button type="button" data-enable-chat-notifications hidden>Activar notificaciones del navegador</button>
+            <p class="customer-chat-notification-status" data-chat-notification-status aria-live="polite"></p>
             <button type="button" data-chat-login hidden>Iniciar sesión para chatear</button>
             <div class="customer-chat-messages" data-chat-messages aria-live="polite"></div>
             <form data-chat-form>

@@ -47,7 +47,9 @@
                 <button type="button" data-tab="products" aria-selected="true">Productos y stock</button>
                 <button type="button" data-tab="orders" aria-selected="false">Pedidos</button>
                 <button type="button" data-tab="content" aria-selected="false">Contenido</button>
-                <button type="button" data-tab="chat" aria-selected="false">Chat</button>
+                <button type="button" data-tab="chat" aria-selected="false">
+                    Chat <span class="admin-chat-unread-badge" data-chat-unread-count hidden></span>
+                </button>
             </nav>
 
             <section class="admin-panel" data-panel="products">
@@ -110,11 +112,11 @@
 
             <section class="admin-panel" data-panel="orders" hidden>
                 <h2>Pedidos</h2>
-                <p>Vista de consulta. La compra online todavía no está habilitada.</p>
+                <p>Solicitudes recibidas por WhatsApp. El pago y el envío se confirman manualmente.</p>
                 <div class="admin-table-wrap">
                     <table>
                         <thead>
-                            <tr><th>Fecha</th><th>Cliente</th><th>Email</th><th>Estado</th><th>Artículos</th><th>Total</th></tr>
+                            <tr><th>Referencia</th><th>Fecha</th><th>Cliente</th><th>Email</th><th>Teléfono</th><th>Dirección</th><th>Estado</th><th>Artículos</th><th>Subtotal</th></tr>
                         </thead>
                         <tbody data-orders-list></tbody>
                     </table>
@@ -141,6 +143,8 @@
             <section class="admin-panel" data-panel="chat" hidden>
                 <h2>Chat con clientes</h2>
                 <p>Responde aquí a los mensajes enviados desde la tienda.</p>
+                <button type="button" data-enable-admin-notifications hidden>Activar notificaciones del navegador</button>
+                <p class="admin-notification-status" data-admin-notification-status aria-live="polite"></p>
                 <div class="admin-chat-layout">
                     <div class="conversation-list" data-conversation-list aria-live="polite"></div>
                     <div class="admin-chat-thread">

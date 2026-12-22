@@ -9,11 +9,30 @@ const searchInput = document.getElementById('search-input');
 const searchForm = document.getElementById('search-form');
 const cartModal = document.getElementById('cart-modal');
 const cartItemsContainer = document.getElementById('cart-items');
+const checkoutForm = document.getElementById('checkout-form');
+const checkoutStatus = document.getElementById('checkout-status');
+const checkoutConfigNotice = document.getElementById('checkout-config-notice');
+const checkoutDemoNotice = document.querySelector('[data-checkout-demo-notice]');
+const checkoutStartButton = document.querySelector('[data-start-checkout]');
+const checkoutSubmitButton = checkoutForm.querySelector('[data-checkout-submit]');
+const orderSuccess = document.getElementById('order-success');
+const orderSuccessTitle = orderSuccess.querySelector('[data-order-success-title]');
+const orderSuccessMessage = orderSuccess.querySelector('[data-order-success-message]');
+const orderItemsList = orderSuccess.querySelector('[data-order-items]');
+const orderSubtotalElement = orderSuccess.querySelector('[data-order-subtotal]');
+const whatsappOrderLink = document.getElementById('whatsapp-order-link');
+const receiptInput = checkoutForm.elements.paymentReceipt;
+const receiptStatus = checkoutForm.querySelector('[data-receipt-status]');
+const turnstileWidget = document.getElementById('turnstile-widget');
 const productImageModal = document.getElementById('product-image-modal');
 const productImageModalContent = productImageModal.querySelector('.product-image-modal-content');
 const productImageModalCaption = productImageModal.querySelector('.product-image-modal-caption');
 let catalogProducts = window.PERFUME_CATALOG;
 let refreshFeaturedSlider = () => {};
+let turnstileWidgetId = null;
+let turnstileApiPromise = null;
+let orderSubmitted = false;
+let orderRequestPending = false;
 
 if (!Array.isArray(catalogProducts)) {
     throw new Error('No se pudo cargar el catálogo de perfumes.');
@@ -27,6 +46,30 @@ const supabaseConfig = window.SUPABASE_CONFIG || {};
 const supabaseClient = supabaseConfig.url && supabaseConfig.anonKey
     ? window.supabase.createClient(supabaseConfig.url, supabaseConfig.anonKey)
     : null;
+const checkoutDemoMode = supabaseConfig.checkoutMode === 'demo';
+const checkoutEnabled = checkoutDemoMode || Boolean(
+    supabaseClient &&
+    supabaseConfig.ordersEnabled === true &&
+    typeof supabaseConfig.turnstileSiteKey === 'string' &&
+    supabaseConfig.turnstileSiteKey
+);
+
+checkoutForm.hidden = true;
+checkoutConfigNotice.hidden = checkoutEnabled;
+checkoutDemoNotice.hidden = !checkoutDemoMode;
+turnstileWidget.hidden = checkoutDemoMode;
+const checkoutEmailInput = checkoutForm.elements.customerEmail;
+checkoutEmailInput.closest('label').hidden = checkoutDemoMode;
+checkoutEmailInput.required = !checkoutDemoMode;
+receiptInput.closest('label').hidden = !checkoutDemoMode;
+receiptInput.disabled = !checkoutDemoMode;
+if (checkoutDemoMode) {
+    checkoutForm.querySelector('[data-checkout-consent-text]').textContent =
+        'Confirmo que entiendo que esto es solo una simulación: no se enviarán ni guardarán mis datos ni el comprobante.';
+}
+checkoutSubmitButton.textContent = checkoutDemoMode
+    ? 'Confirmar pedido de prueba'
+    : 'Guardar pedido y continuar por WhatsApp';
 
 let cart = [];
 
@@ -59,7 +102,7 @@ const normalizeCart = (items) => {
             existingItem.quantity += quantity;
         } else {
             normalizedCart.push({
-                id: product.name,
+                id: typeof product.id === 'string' ? product.id : item.id || '',
                 name: product.name,
                 price: product.price,
                 quantity
@@ -124,6 +167,7 @@ const renderCatalog = (query = '') => {
             const card = document.createElement('article');
             card.className = 'product-card';
             card.dataset.name = product.name;
+            card.dataset.productId = typeof product.id === 'string' ? product.id : '';
 
             const hasPrice = Number.isFinite(product.price) && product.price >= 0;
             if (hasPrice) {
@@ -196,7 +240,7 @@ const loadStoreCatalog = async () => {
     const status = document.getElementById('catalog-sync-status');
     const { data, error } = await supabaseClient
         .from('store_products')
-        .select('name, category, categories, description, image, price, stock')
+        .select('id, name, category, categories, description, image, price, stock')
         .eq('active', true)
         .eq('deleted', false)
         .order('name');
@@ -384,8 +428,16 @@ const renderCart = () => {
     const subtotalElement = document.getElementById('cart-subtotal');
     const isEmpty = cart.length === 0;
 
+    if (isEmpty) {
+        checkoutForm.hidden = true;
+        checkoutForm.reset();
+        receiptStatus.textContent = 'Imágenes JPG, PNG, WebP o GIF y archivos PDF, hasta 5 MB.';
+        receiptStatus.dataset.error = 'false';
+    }
     emptyState.hidden = !isEmpty;
     cartContent.hidden = isEmpty;
+    checkoutStartButton.hidden = !checkoutEnabled || isEmpty || !checkoutForm.hidden || !orderSuccess.hidden;
+    checkoutDemoNotice.hidden = !checkoutDemoMode || isEmpty || !orderSuccess.hidden;
     cartItemsContainer.replaceChildren();
 
     if (isEmpty) {
@@ -481,7 +533,7 @@ document.getElementById('coleccion').addEventListener('click', (event) => {
         existingItem.quantity += 1;
     } else {
         cart.push({
-            id: card.dataset.name,
+            id: card.dataset.productId,
             name: card.dataset.name,
             price: Number(card.dataset.price),
             quantity: 1
@@ -511,6 +563,8 @@ productImageModal.addEventListener('click', (event) => {
 });
 
 bagButton.addEventListener('click', () => {
+    orderSuccess.hidden = true;
+    orderSubmitted = false;
     renderCart();
     cartModal.showModal();
     bagButton.setAttribute('aria-expanded', 'true');
@@ -518,12 +572,65 @@ bagButton.addEventListener('click', () => {
 
 cartModal.addEventListener('close', () => {
     bagButton.setAttribute('aria-expanded', 'false');
+    if (orderSubmitted) {
+        checkoutForm.reset();
+        checkoutForm.hidden = true;
+        checkoutConfigNotice.hidden = checkoutEnabled;
+        orderSuccess.hidden = true;
+        orderSubmitted = false;
+        receiptStatus.textContent = 'Imágenes JPG, PNG, WebP o GIF y archivos PDF, hasta 5 MB.';
+        receiptStatus.dataset.error = 'false';
+        renderCart();
+        resetTurnstile();
+    }
+});
+
+cartModal.addEventListener('cancel', (event) => {
+    if (orderRequestPending) {
+        event.preventDefault();
+    }
 });
 
 cartModal.addEventListener('click', (event) => {
     if (event.target === cartModal || event.target.closest('[data-close-cart]')) {
+        if (orderRequestPending) {
+            event.preventDefault();
+            return;
+        }
         cartModal.close();
     }
+});
+
+checkoutStartButton.addEventListener('click', () => {
+    if (!checkoutEnabled || cart.length === 0) {
+        return;
+    }
+
+    checkoutForm.hidden = false;
+    checkoutStartButton.hidden = true;
+    if (!checkoutDemoMode) {
+        void initializeTurnstile();
+    }
+    checkoutForm.elements.customerName.focus();
+});
+
+checkoutForm.querySelector('[data-cancel-checkout]').addEventListener('click', () => {
+    checkoutForm.hidden = true;
+    checkoutStartButton.hidden = false;
+    setCheckoutStatus('');
+    resetTurnstile();
+});
+
+receiptInput.addEventListener('change', () => {
+    const file = receiptInput.files[0];
+    if (!file) {
+        receiptStatus.textContent = 'Imágenes JPG, PNG, WebP o GIF y archivos PDF, hasta 5 MB.';
+        receiptStatus.dataset.error = 'false';
+        return;
+    }
+    const error = validateReceiptFile(file);
+    receiptStatus.textContent = error || `Archivo seleccionado: ${file.name}. No se enviará en modo de prueba.`;
+    receiptStatus.dataset.error = String(Boolean(error));
 });
 
 cartItemsContainer.addEventListener('click', (event) => {
@@ -577,6 +684,224 @@ cartModal.querySelector('[data-clear-cart]').addEventListener('click', () => {
     updateBag();
 });
 
+const setCheckoutStatus = (message, isError = false) => {
+    checkoutStatus.textContent = message;
+    checkoutStatus.dataset.error = String(isError);
+};
+
+const validateReceiptFile = (file) => {
+    const acceptedTypes = new Set([
+        'application/pdf',
+        'image/gif',
+        'image/jpeg',
+        'image/png',
+        'image/webp'
+    ]);
+
+    if (!acceptedTypes.has(file.type)) {
+        return 'Selecciona una imagen JPG, PNG, WebP o GIF, o un archivo PDF.';
+    }
+    if (file.size === 0) {
+        return 'El archivo seleccionado está vacío.';
+    }
+    if (file.size > 5 * 1024 * 1024) {
+        return 'El archivo no puede superar los 5 MB.';
+    }
+    return '';
+};
+
+const loadTurnstile = () => {
+    if (window.turnstile) {
+        return Promise.resolve(window.turnstile);
+    }
+    if (turnstileApiPromise) {
+        return turnstileApiPromise;
+    }
+
+    turnstileApiPromise = new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+        script.async = true;
+        script.onload = () => {
+            if (window.turnstile) {
+                resolve(window.turnstile);
+            } else {
+                reject(new Error('Turnstile no está disponible.'));
+            }
+        };
+        script.onerror = () => reject(new Error('No se pudo cargar la protección anti-spam.'));
+        document.head.append(script);
+    });
+
+    return turnstileApiPromise;
+};
+
+const initializeTurnstile = async () => {
+    try {
+        const turnstile = await loadTurnstile();
+        if (turnstileWidgetId === null) {
+            turnstileWidgetId = turnstile.render(turnstileWidget, {
+                sitekey: supabaseConfig.turnstileSiteKey,
+                action: 'create_order'
+            });
+        }
+    } catch (error) {
+        turnstileApiPromise = null;
+        console.error('No se pudo iniciar Turnstile:', error);
+        setCheckoutStatus('No se pudo cargar la protección anti-spam. Inténtalo más tarde.', true);
+    }
+};
+
+const resetTurnstile = () => {
+    if (window.turnstile && turnstileWidgetId !== null) {
+        window.turnstile.reset(turnstileWidgetId);
+    }
+};
+
+const buildWhatsAppOrderUrl = (order) => {
+    const itemLines = order.items.map((item) =>
+        `${item.quantity} × ${item.name} — ${formatCurrency(Number(item.price))}`
+    );
+    const message = [
+        `Hola, quiero confirmar el pedido ${order.orderId}.`,
+        '',
+        ...itemLines,
+        `Subtotal: ${formatCurrency(Number(order.total))}`,
+        '',
+        '¿Me confirman disponibilidad y coste de envío? Si pago por transferencia, enviaré el comprobante por este WhatsApp.'
+    ].join('\n');
+
+    return `https://wa.me/34672871309?text=${encodeURIComponent(message)}`;
+};
+
+const renderOrderSummary = (items, subtotal) => {
+    orderItemsList.replaceChildren();
+    items.forEach((item) => {
+        const quantity = Number.isSafeInteger(item.quantity) && item.quantity > 0 ? item.quantity : 1;
+        const unitPrice = Number.isFinite(Number(item.price)) ? Number(item.price) : 0;
+        const name = typeof item.name === 'string' ? item.name : 'Producto';
+        const listItem = document.createElement('li');
+        listItem.textContent = `${quantity} × ${name} — ${formatCurrency(unitPrice * quantity)}`;
+        orderItemsList.append(listItem);
+    });
+    orderSubtotalElement.textContent = formatCurrency(subtotal);
+};
+
+checkoutForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (orderRequestPending) {
+        return;
+    }
+    const formData = new FormData(checkoutForm);
+    if (checkoutDemoMode) {
+        const receiptFile = receiptInput.files[0];
+        if (receiptFile) {
+            const receiptError = validateReceiptFile(receiptFile);
+            if (receiptError) {
+                setCheckoutStatus(receiptError, true);
+                return;
+            }
+        }
+
+        const demoItems = cart.map((item) => ({
+            name: item.name,
+            price: item.price,
+            quantity: item.quantity
+        }));
+        const demoSubtotal = demoItems.reduce((total, item) => total + item.price * item.quantity, 0);
+        renderOrderSummary(demoItems, demoSubtotal);
+        document.getElementById('order-reference').textContent = `PRUEBA-${Date.now()}`;
+        orderSuccessTitle.textContent = 'Pedido de prueba pendiente de confirmación';
+        orderSuccessMessage.textContent =
+            'Estado: pendiente de confirmación. Es solo una simulación: no se creó un pedido real y tus datos y archivos no se guardaron ni enviaron.';
+        whatsappOrderLink.hidden = true;
+        checkoutForm.hidden = true;
+        orderSuccess.hidden = false;
+        orderSubmitted = true;
+        setCheckoutStatus('');
+        cart = [];
+        updateBag();
+        return;
+    }
+
+    if (!checkoutEnabled || !supabaseClient || turnstileWidgetId === null || cart.length === 0) {
+        setCheckoutStatus('El formulario todavía no está listo. Actualiza la página o inténtalo más tarde.', true);
+        return;
+    }
+
+    const token = window.turnstile.getResponse(turnstileWidgetId);
+    if (!token) {
+        setCheckoutStatus('Completa la verificación anti-spam antes de continuar.', true);
+        return;
+    }
+
+    checkoutSubmitButton.disabled = true;
+    orderRequestPending = true;
+    setCheckoutStatus('Guardando tu pedido…');
+
+    let data;
+    let error;
+    try {
+        ({ data, error } = await supabaseClient.functions.invoke('create-guest-order', {
+            body: {
+                customerName: formData.get('customerName'),
+                customerEmail: formData.get('customerEmail'),
+                customerPhone: formData.get('customerPhone'),
+                customerAddress: formData.get('customerAddress'),
+                privacyAccepted: formData.get('privacyAccepted') === 'on',
+                turnstileToken: token,
+                items: cart.map((item) => ({
+                    productId: item.id,
+                    quantity: item.quantity
+                }))
+            }
+        }));
+    } catch (requestError) {
+        console.error('Falló la comunicación con el servicio de pedidos:', requestError);
+        checkoutSubmitButton.disabled = false;
+        orderRequestPending = false;
+        setCheckoutStatus('No se pudo conectar con la tienda. Inténtalo de nuevo.', true);
+        resetTurnstile();
+        return;
+    }
+
+    checkoutSubmitButton.disabled = false;
+    orderRequestPending = false;
+    if (error || !data || typeof data.orderId !== 'string' || !Array.isArray(data.items) || typeof data.total !== 'number') {
+        console.error('No se pudo guardar el pedido:', error || data);
+        let errorMessage = 'No se pudo registrar el pedido. Comprueba los productos e inténtalo de nuevo.';
+        if (data && typeof data.error === 'string') {
+            errorMessage = data.error;
+        } else if (error?.context instanceof Response) {
+            try {
+                const responseBody = await error.context.clone().json();
+                if (responseBody && typeof responseBody.error === 'string') {
+                    errorMessage = responseBody.error;
+                }
+            } catch (parseError) {
+                console.error('No se pudo leer el detalle del error del servicio:', parseError);
+            }
+        }
+        setCheckoutStatus(errorMessage, true);
+        resetTurnstile();
+        return;
+    }
+
+    renderOrderSummary(data.items, data.total);
+    document.getElementById('order-reference').textContent = data.orderId;
+    orderSuccessTitle.textContent = 'Tu solicitud quedó registrada';
+    orderSuccessMessage.textContent =
+        'Estado: pendiente de confirmación. Envía el resumen por WhatsApp; la tienda confirmará disponibilidad y coste de envío.';
+    whatsappOrderLink.href = buildWhatsAppOrderUrl(data);
+    whatsappOrderLink.hidden = false;
+    checkoutForm.hidden = true;
+    orderSuccess.hidden = false;
+    orderSubmitted = true;
+    setCheckoutStatus('');
+    cart = [];
+    updateBag();
+});
+
 function mostrarModalLogin() {
     const modal = document.getElementById('modal-login');
 
@@ -598,19 +923,28 @@ async function actualizarSesion(user) {
     const usuarioDesconectado = document.getElementById('usuario-desconectado');
     const usuarioConectado = document.getElementById('usuario-connected');
     const textoNombre = document.getElementById('nombre-usuario-pantalla');
+    const mobileAccountButton = document.querySelector('[data-mobile-account]');
 
     if (!usuarioDesconectado || !usuarioConectado || !textoNombre) {
         return;
     }
 
+    if (mobileAccountButton) {
+        mobileAccountButton.dataset.authenticated = String(Boolean(user));
+        mobileAccountButton.setAttribute('aria-label', user ? 'Cerrar sesión' : 'Iniciar sesión');
+        mobileAccountButton.querySelector('.nav-label').textContent = user ? 'Salir' : 'Entrar';
+    }
+
     if (user) {
         const nombre = user.user_metadata?.name || user.email;
         usuarioDesconectado.style.display = 'none';
-        usuarioConectado.style.display = 'inline-block';
+        usuarioConectado.style.display = 'flex';
+        textoNombre.style.display = 'inline-flex';
         textoNombre.textContent = `¡Bienvenido, ${nombre}!`;
     } else {
-        usuarioDesconectado.style.display = 'inline-block';
+        usuarioDesconectado.style.display = 'flex';
         usuarioConectado.style.display = 'none';
+        textoNombre.style.display = 'none';
         textoNombre.textContent = '';
     }
 }
@@ -669,14 +1003,21 @@ registrationForm.addEventListener('submit', async (event) => {
     const email = formData.get('email').toString().trim().toLowerCase();
     const phone = formData.get('phone').toString().trim();
     const password = formData.get('password').toString();
+    const confirmPassword = formData.get('confirmPassword').toString();
 
-    if (!name || !email || !phone || !password) {
+    if (!name || !email || !phone || !password || !confirmPassword) {
         formMessage.textContent = 'Completa todos los campos para continuar.';
         return;
     }
 
     if (password.length < 6) {
         formMessage.textContent = 'La contraseña debe tener al menos 6 caracteres.';
+        return;
+    }
+
+    if (password !== confirmPassword) {
+        formMessage.textContent = 'Las contraseñas no coinciden.';
+        registrationForm.elements.confirmPassword.focus();
         return;
     }
 
@@ -723,6 +1064,8 @@ registrationForm.addEventListener('submit', async (event) => {
             registrationForm.reset();
             return;
         }
+
+        await actualizarSesion(data.user);
 
         const { error: profileError } = await supabaseClient
             .from('clients')
@@ -782,7 +1125,17 @@ if (loginForm) {
 
 const menuButton = document.getElementById('btn-hamburguesa');
 const bottomMenuButton = document.getElementById('bottom-btn-hamburguesa');
+const mobileAccountButton = document.querySelector('[data-mobile-account]');
 const menu = document.getElementById('menu-principal');
+
+mobileAccountButton?.addEventListener('click', (event) => {
+    event.preventDefault();
+    if (mobileAccountButton.dataset.authenticated === 'true') {
+        void cerrarSesion();
+    } else {
+        mostrarModalLogin();
+    }
+});
 
 const toggleMenu = (event) => {
     event.preventDefault();
@@ -810,14 +1163,80 @@ function cerrarMenu() {
 
 const initializeCustomerChat = () => {
     const launcher = document.querySelector('[data-open-chat]');
+    if (!launcher) {
+        return;
+    }
+
     const modal = document.getElementById('customer-chat-modal');
     const status = modal.querySelector('[data-chat-status]');
     const messagesContainer = modal.querySelector('[data-chat-messages]');
     const chatForm = modal.querySelector('[data-chat-form]');
     const loginButton = modal.querySelector('[data-chat-login]');
+    const unreadBadge = launcher.querySelector('[data-chat-unread]');
+    const notificationButton = modal.querySelector('[data-enable-chat-notifications]');
+    const notificationStatus = modal.querySelector('[data-chat-notification-status]');
     let user = null;
     let conversation = null;
     let channel = null;
+    let channelConversationId = null;
+    let unreadCount = 0;
+
+    const updateUnreadBadge = () => {
+        unreadBadge.hidden = unreadCount === 0;
+        unreadBadge.textContent = unreadCount > 9 ? '9+' : String(unreadCount);
+        launcher.setAttribute(
+            'aria-label',
+            unreadCount > 0
+                ? `Abrir chat interno con Dubai Essences, ${unreadCount} mensajes sin leer`
+                : 'Abrir chat interno con Dubai Essences'
+        );
+    };
+
+    const updateNotificationControls = () => {
+        if (!('Notification' in window)) {
+            notificationButton.hidden = true;
+            notificationStatus.textContent = 'Este navegador no admite notificaciones del sistema.';
+            return;
+        }
+
+        notificationButton.hidden = Notification.permission !== 'default';
+        notificationStatus.textContent = Notification.permission === 'granted'
+            ? 'Notificaciones del navegador activadas.'
+            : Notification.permission === 'denied'
+                ? 'Las notificaciones están bloqueadas en los ajustes del navegador.'
+                : '';
+    };
+
+    const notifyIncomingMessage = () => {
+        if (!document.hidden || !('Notification' in window) || Notification.permission !== 'granted') {
+            return;
+        }
+
+        try {
+            const notification = new Notification('Nuevo mensaje de Dubai Essences', {
+                body: 'Tienes una nueva respuesta en el chat.',
+                tag: 'dubai-essences-customer-chat'
+            });
+            notification.onclick = () => {
+                window.focus();
+                if (!modal.open) {
+                    modal.showModal();
+                }
+                unreadCount = 0;
+                updateUnreadBadge();
+            };
+        } catch (error) {
+            console.error('No se pudo mostrar la notificación del chat:', error);
+        }
+    };
+
+    const removeConversationChannel = async () => {
+        if (channel) {
+            await supabaseClient.removeChannel(channel);
+            channel = null;
+        }
+        channelConversationId = null;
+    };
 
     const loadMessages = async () => {
         if (!conversation) {
@@ -882,6 +1301,20 @@ const initializeCustomerChat = () => {
 
         status.textContent = '';
         await loadMessages();
+        subscribeToConversation();
+        return true;
+    };
+
+    const subscribeToConversation = () => {
+        if (!user || !conversation || channelConversationId === conversation.id) {
+            return;
+        }
+        if (channel) {
+            void supabaseClient.removeChannel(channel);
+            channel = null;
+        }
+
+        channelConversationId = conversation.id;
         channel = supabaseClient
             .channel(`customer-chat-${conversation.id}`)
             .on('postgres_changes', {
@@ -889,13 +1322,80 @@ const initializeCustomerChat = () => {
                 schema: 'public',
                 table: 'store_messages',
                 filter: `conversation_id=eq.${conversation.id}`
-            }, loadMessages)
+            }, (payload) => {
+                if (user && payload.new.sender_id !== user.id) {
+                    if (!modal.open) {
+                        unreadCount += 1;
+                        updateUnreadBadge();
+                    }
+                    notifyIncomingMessage();
+                }
+                void loadMessages();
+            })
             .subscribe((connectionStatus) => {
                 if (connectionStatus === 'CHANNEL_ERROR' || connectionStatus === 'TIMED_OUT') {
                     status.textContent = 'La conexión en tiempo real se interrumpió. Recarga el chat para actualizarlo.';
                 }
             });
     };
+
+    const syncCustomerSession = async (currentUser) => {
+        if (!currentUser) {
+            user = null;
+            conversation = null;
+            unreadCount = 0;
+            updateUnreadBadge();
+            await removeConversationChannel();
+            return;
+        }
+        if (user?.id === currentUser.id && conversation) {
+            return;
+        }
+
+        await removeConversationChannel();
+        user = currentUser;
+        conversation = null;
+        const { data, error } = await supabaseClient
+            .from('store_conversations')
+            .select('id')
+            .eq('customer_id', currentUser.id)
+            .maybeSingle();
+
+        if (error) {
+            console.error('No se pudo preparar la notificación del chat:', error);
+            return;
+        }
+        if (data) {
+            conversation = data;
+            subscribeToConversation();
+        }
+    };
+
+    updateUnreadBadge();
+    updateNotificationControls();
+    notificationButton.addEventListener('click', async () => {
+        try {
+            await Notification.requestPermission();
+            updateNotificationControls();
+        } catch (error) {
+            console.error('No se pudo solicitar permiso para notificaciones:', error);
+            notificationStatus.textContent = 'No se pudo activar las notificaciones del navegador.';
+        }
+    });
+
+    if (supabaseClient) {
+        supabaseClient.auth.onAuthStateChange((_event, session) => {
+            void syncCustomerSession(session?.user || null);
+        });
+        void (async () => {
+            const { data, error } = await supabaseClient.auth.getSession();
+            if (error) {
+                console.error('No se pudo comprobar la sesión para notificaciones del chat:', error);
+                return;
+            }
+            await syncCustomerSession(data.session?.user || null);
+        })();
+    }
 
     launcher.addEventListener('click', async () => {
         messagesContainer.replaceChildren();
@@ -928,7 +1428,12 @@ const initializeCustomerChat = () => {
         chatForm.hidden = false;
         status.textContent = 'Cargando conversación…';
         modal.showModal();
-        await startConversation(user);
+        unreadCount = 0;
+        updateUnreadBadge();
+        const started = await startConversation(user);
+        if (!started) {
+            chatForm.hidden = true;
+        }
     });
 
     loginButton.addEventListener('click', () => {
@@ -942,13 +1447,6 @@ const initializeCustomerChat = () => {
             modal.close();
         }
     });
-    modal.addEventListener('close', () => {
-        if (channel) {
-            supabaseClient.removeChannel(channel);
-            channel = null;
-        }
-    });
-
     chatForm.addEventListener('submit', async (event) => {
         event.preventDefault();
         const body = chatForm.elements.message.value.trim();
@@ -982,4 +1480,33 @@ document.addEventListener('DOMContentLoaded', () => {
     loadStoreCatalog();
     loadStoreContent();
     initializeCustomerChat();
+
+    const copyIbanButton = document.querySelector('[data-copy-iban]');
+    const ibanInput = document.getElementById('store-iban');
+    const copyStatus = document.querySelector('[data-iban-copy-status]');
+    if (copyIbanButton && ibanInput && copyStatus) {
+        copyIbanButton.addEventListener('click', async () => {
+            const iban = ibanInput.value.replace(/\s+/g, '');
+            try {
+                if (!navigator.clipboard || !window.isSecureContext) {
+                    throw new Error('El portapapeles no está disponible en este contexto.');
+                }
+                await navigator.clipboard.writeText(iban);
+                copyStatus.textContent = 'IBAN copiado al portapapeles.';
+            } catch (error) {
+                try {
+                    ibanInput.focus();
+                    ibanInput.select();
+                    if (document.execCommand('copy')) {
+                        copyStatus.textContent = 'IBAN copiado al portapapeles.';
+                        return;
+                    }
+                } catch (fallbackError) {
+                    console.error('No se pudo copiar el IBAN:', fallbackError);
+                }
+                copyStatus.textContent = 'No se pudo copiar automáticamente. Selecciona el IBAN para copiarlo.';
+                console.error('No se pudo copiar el IBAN:', error);
+            }
+        });
+    }
 });
