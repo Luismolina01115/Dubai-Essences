@@ -272,7 +272,18 @@ Deno.serve(async (request) => {
     }
 
     if (!orderResponse.ok) {
-        console.error('Supabase rejected the order request with HTTP status:', orderResponse.status);
+        let orderErrorDetail = '';
+        try {
+            orderErrorDetail = await orderResponse.text();
+        } catch (error) {
+            console.error('Could not read Supabase order error response:', error);
+        }
+        console.error(
+            'Supabase rejected the order request with HTTP status:',
+            orderResponse.status,
+            'response:',
+            orderErrorDetail.slice(0, 500)
+        );
         return orderResponse.status === 400
             ? jsonResponse(409, { error: 'No se pudo validar el pedido. Revisa los datos y la disponibilidad e inténtalo de nuevo.' }, origin)
             : jsonResponse(500, { error: 'No se pudo guardar el pedido en este momento.' }, origin);
